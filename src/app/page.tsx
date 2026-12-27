@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { signOutAdmin } from "@/app/admin/actions";
 import { PostFeed } from "@/app/feed/post-feed";
+import { InfoContactSection } from "@/app/feed/info-contact-section";
 import { SkyLayout } from "@/app/feed/sky-layout";
 import { ThemeToggle } from "@/app/feed/theme-toggle";
 import { POST_PAGE_SIZE } from "@/lib/app-constants";
@@ -31,6 +32,14 @@ export default async function PostsPage() {
       headerActions={(
         <>
           <ThemeToggle />
+          <InfoContactSection
+            imageAlt="cool poza"
+            imageSrc="/info-page-photo.png"
+            rows={[
+              { label: "Email", value: "abcd@ef.com" },
+              { label: "Instagram", value: "@pnlcluj" },
+            ]}
+          />
           {isAdmin ? (
             <>
               <Link aria-label="Add a post" className="icon-button" href="/admin#add-post" title="Add a post">
