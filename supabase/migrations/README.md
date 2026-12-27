@@ -1,5 +1,5 @@
 # Supabase migrations
 
-Keep database schema changes here as ordered SQL migration files (for example, `20260101000000_create_posts.sql`). The first migration can define the posts table, admin-only write policies, and any storage policies needed for photos.
+These ordered migrations define the `posts` table, its RLS policies, the public `post-media` bucket, and its Storage policies. The second migration lets an admin clean up media attached to another admin's post.
 
-No database schema or access policies are applied yet. Add and test them before enabling real content management.
+Create new migrations with `npx supabase migration new <description>`. Review the SQL and test it against a local Supabase database before pushing to a remote project. See [../README.md](../README.md) for safe remote migration commands.

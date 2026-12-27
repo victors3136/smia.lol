@@ -1,65 +1,75 @@
-# Posts
+# Smiamporium
 
-A small website with a public feed for admin posts and a private admin area for notes, photos, and text or Markdown attachments.
+A small public post feed with an admin-only composer for notes, images, and text or Markdown attachments.
 
-## Stack and deployment
+**Production:** [smiamporium.vercel.app](https://smiamporium.vercel.app/)
 
-- **Next.js App Router + React + TypeScript** — public pages and server-rendered app structure.
-- **Tailwind CSS** — minimal styling.
-- **Supabase** — connected project for Postgres, Auth for allowlisted admins, and Storage for photos.
-- **Vercel** — planned hosting and deployment target for the Next.js app.
+## Features
 
-The Supabase CLI is linked to the `smiamporium` project. `/admin` accepts a configured username and password; the server maps that username to the allowlisted Supabase Auth email. The account must also have the trusted `app_metadata.is_admin` claim. Posts are stored in Postgres; attachments are stored in a public media bucket with admin-only uploads. The app uses only the Supabase URL and publishable key—never a service-role key.
+- Chronological feed with cursor-based pagination and an image lightbox.
+- Day/night sky preference saved in the browser.
+- Admin sign-in, post publishing, attachment uploads, and post deletion.
+- Responsive forest scene with one roaming cat. Press or touch and hold the cat to make it smile; drag the fish from its basket to make it chase.
+- Simplified mobile scene and reduced-motion support.
+
+## Stack
+
+- Next.js App Router 16, React 19, and TypeScript.
+- Tailwind CSS 4 and global scene styling.
+- Supabase Auth, Postgres with RLS, and Storage via `@supabase/ssr` and `supabase-js`.
+- Vercel deployment.
 
 ## Project map
 
-```text
-src/
-  app/
-    admin/page.tsx       Protected post composer
-    admin/actions.ts     Admin-authenticated post and upload actions
-    admin/post-form.tsx  Note, image, and text-file form
-    admin/login/         Admin sign-in page and form
-    feed/post-card.tsx   Public feed post display
-    globals.css          Global styles
-    layout.tsx           Shared page shell and metadata
-    page.tsx             Public posts page
-  lib/admin.ts           Server-only admin authorization checks
-  lib/posts.ts           Public feed query
-  lib/
-    supabase/
-      client.ts          Browser Supabase client helper
-      server.ts          Server Supabase client helper
-  proxy.ts               Refreshes Supabase sessions on admin routes
-public/
-  trees/                 Editable SVG pine silhouettes used by the sky scene
-supabase/
-  migrations/            Posts table, RLS, and media bucket migration
-.env.example             Names of required local Supabase and admin settings
+- `src/app/page.tsx` and `src/app/api/posts/route.ts`: public feed and pagination endpoint.
+- `src/app/feed/`: shared sky layout, post cards, image lightbox, forest, cat, and fish interaction.
+- `src/app/admin/`: protected composer, server actions, and login form.
+- `src/lib/`: Supabase clients, admin checks, post queries, app constraints, feed paging, and sky preference helpers.
+- `public/`: logo, cat/fish/basket sprites, bushes, and tree SVGs.
+- `supabase/migrations/`: posts schema, RLS policies, and Storage policies.
+
+## Local development
+
+Requirements: Node.js 22 or newer and npm. Docker is needed only for the local Supabase stack.
+
+1. Install dependencies with `npm ci`.
+2. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `ADMIN_EMAILS`, `ADMIN_USERNAME`, and `ADMIN_LOGIN_EMAIL`.
+   - `ADMIN_EMAILS` is a comma-separated email allowlist.
+   - `ADMIN_USERNAME` accepts one or more comma-separated aliases that map to the same Supabase Auth account.
+   - `ADMIN_LOGIN_EMAIL` is that account's email and must also appear in `ADMIN_EMAILS`.
+3. In Supabase **Authentication → Users**, create the admin account and set its trusted **App Metadata** value `is_admin` to boolean `true`. Do not use editable User Metadata for authorization. Sign out and back in after changing this claim.
+4. To run Supabase locally, use `npx supabase start`. Recreate the local database and apply its migrations with `npx supabase db reset`. **This resets local database data.** No seed data is configured.
+5. Run `npm run dev` and open `http://localhost:3000`.
+
+The app's server-side admin checks require both `app_metadata.is_admin` and `ADMIN_EMAILS`. Database and Storage write policies use the trusted `app_metadata.is_admin` claim; keep it assigned only to intended admins. The `post-media` Storage bucket is public, so attachment URLs can be read by anyone who has them. Upload only media intended to be public.
+
+The admin page authenticates the mapped Supabase Auth user. Changing that user's Auth password changes the password accepted by the page and requires signing in again. The separate Supabase database password is not used by this app.
+
+The composer allows JPEG, PNG, GIF, or WebP images up to 5 MB, and UTF-8 `.txt` or `.md` documents up to 1 MB. Each post can have a title, plain-text note, and one attachment.
+
+## Database migrations
+
+Before changing a remote database, verify its project reference and inspect migration history:
+
+```sh
+npx supabase migration list --remote=<project-ref>
+npx supabase db push --remote=<project-ref> --dry-run
 ```
 
-## Run locally
+Review the target and dry-run output before applying pending migrations with `npx supabase db push --remote=<project-ref>`. Supabase CLI v3 is local-first; specify the intended project for hosted operations. See [supabase/README.md](supabase/README.md) and [supabase/migrations/README.md](supabase/migrations/README.md).
 
-1. Install Node.js 22 or newer and npm.
-2. Install dependencies with `npm install`.
-3. Configure `.env.local` with the Supabase URL, publishable key, `ADMIN_EMAILS` (comma-separated exact admin emails), `ADMIN_USERNAME` (one or more comma-separated username aliases), and `ADMIN_LOGIN_EMAIL` (the corresponding email for the Supabase Auth account). Every alias signs into that same account with the same password; usernames are app-side aliases, while Supabase Auth still uses the mapped email internally. Never put a service-role key or database password in a `NEXT_PUBLIC_` variable.
-4. The posts table, row-level policies, and `post-media` public bucket migration has been applied to the linked production project. For a different environment, review the target and apply it with `npx supabase db push --remote`.
-5. In Supabase **Authentication → Users**, create/invite the admin and set the trusted **App Metadata** field `is_admin` to boolean `true`. Do not put this claim in User Metadata; users can edit that themselves. The email must also be listed in `ADMIN_EMAILS`. Sign out and back in after changing App Metadata so the access token gets the updated claim.
-6. Start the development server with `npm run dev`, then open `http://localhost:3000`.
+## Deployment
 
-The public feed keeps its header controls icon-only, with a persisted day/night toggle and admin-only plus button. Decorative forest silhouettes come from editable SVGs in `public/trees/` and sway with page scroll. Posts appear in a single chronological column with cursor-based “load more” paging. The composer accepts JPEG, PNG, GIF, and WebP images up to 5 MB, plus UTF-8 `.txt` and `.md` files up to 1 MB. Each post can include a title, plain-text note, and one optional attachment. After publishing, admins return to the feed, where they can delete posts.
+The production site is hosted on Vercel at the URL above. Configure the five environment variables listed under Local development in the Vercel project. Keep `.env.local`, database credentials, and Supabase service-role or secret keys out of source control and browser code.
 
-Useful checks:
+After confirming the intended Vercel project and environment variables, deploy with `npx vercel deploy --prod --verify`.
 
-- `npm run lint`
-- `npm run typecheck`
-- `npm run build`
+## Quality checks
 
-## Deployment plan
+```sh
+npm run lint
+npm run typecheck
+npm run build
+```
 
-1. Apply and verify the checked-in migration against the intended Supabase project; configure admin Auth App Metadata as described above.
-2. Connect this repository to Vercel and use its Next.js preset.
-3. Add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `ADMIN_EMAILS`, `ADMIN_USERNAME`, and `ADMIN_LOGIN_EMAIL` to the Vercel project's environment variables, then deploy.
-4. Add `ADMIN_EMAILS` to Vercel Production and redeploy after changing it. The Data API and Storage policies independently enforce which data is public and which Auth users can upload or publish. Do not weaken them or put a Supabase service-role key in browser code.
-
-Vercel can create preview deployments for branches and production deployments from the configured production branch. Supabase remains the managed data, auth, and image-storage service; the Next.js app is hosted separately on Vercel.
+There is no automated unit or browser test script at present. Verify user-facing behavior in a browser when changing interactions.

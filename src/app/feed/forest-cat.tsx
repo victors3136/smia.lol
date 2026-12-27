@@ -1,16 +1,47 @@
 "use client";
 
 import Image from "next/image";
-import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
+import {
+  type AnimationEvent as ReactAnimationEvent,
+  type KeyboardEvent,
+  type PointerEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useForestPlay } from "@/app/feed/forest-play-context";
 
 const CAT_MIN_X_PERCENT = 7;
 const CAT_MAX_X_PERCENT = 93;
 const CAT_MIN_Y_PERCENT = 4;
 const CAT_MAX_Y_PERCENT = 88;
+const MIN_POSITION_CHANGE_PERCENT = 24;
+const MAX_POSITION_ATTEMPTS = 8;
 
 function randomBetween(min: number, max: number) {
   return min + Math.random() * (max - min);
+}
+
+function randomizeCatPosition(cat: HTMLButtonElement) {
+  const previousX = Number.parseFloat(cat.style.getPropertyValue("--cat-x"));
+  const previousY = Number.parseFloat(cat.style.getPropertyValue("--cat-y"));
+  let x = previousX;
+  let y = previousY;
+  let attempts = 0;
+
+  do {
+    x = randomBetween(CAT_MIN_X_PERCENT, CAT_MAX_X_PERCENT);
+    y = randomBetween(CAT_MIN_Y_PERCENT, CAT_MAX_Y_PERCENT);
+    attempts += 1;
+  } while (
+    Number.isFinite(previousX) &&
+    Number.isFinite(previousY) &&
+    Math.hypot(x - previousX, y - previousY) < MIN_POSITION_CHANGE_PERCENT &&
+    attempts < MAX_POSITION_ATTEMPTS
+  );
+
+  cat.style.setProperty("--cat-x", `${x}%`);
+  cat.style.setProperty("--cat-y", `${y}%`);
 }
 
 function isActivationKey(key: string) {
@@ -28,8 +59,7 @@ export function ForestCat() {
     const cat = catRef.current;
     if (!cat) return;
 
-    cat.style.setProperty("--cat-x", `${randomBetween(CAT_MIN_X_PERCENT, CAT_MAX_X_PERCENT)}%`);
-    cat.style.setProperty("--cat-y", `${randomBetween(CAT_MIN_Y_PERCENT, CAT_MAX_Y_PERCENT)}%`);
+    randomizeCatPosition(cat);
   }, []);
 
   function showSmile() {
@@ -57,17 +87,25 @@ export function ForestCat() {
     }
   }
 
+  function handleAnimationIteration(event: ReactAnimationEvent<HTMLButtonElement>) {
+    if (event.target === event.currentTarget && event.animationName === "cat-appearance") {
+      randomizeCatPosition(event.currentTarget);
+    }
+  }
+
   return (
     <button
       aria-label={isShowingHappy ? "Happy cat. Release to hide the smile." : "Grumpy cat. Press and hold to make it smile."}
       aria-pressed={isShowingHappy}
       className={`forest-cat${isShowingHappy ? " forest-cat--happy" : ""}${isSuppressed ? " forest-cat--suppressed" : ""}`}
       onBlur={showFrown}
+      onAnimationIteration={handleAnimationIteration}
       onKeyDown={handleKeyDown}
       onKeyUp={handleKeyUp}
       onPointerCancel={showFrown}
       onPointerDown={handlePointerDown}
       onPointerUp={showFrown}
+      onLostPointerCapture={showFrown}
       ref={catRef}
       type="button"
       tabIndex={0}

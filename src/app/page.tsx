@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { signOutAdmin } from "@/app/admin/actions";
 import { PostFeed } from "@/app/feed/post-feed";
 import { SkyLayout } from "@/app/feed/sky-layout";
 import { ThemeToggle } from "@/app/feed/theme-toggle";
@@ -30,11 +31,20 @@ export default async function PostsPage() {
         <>
           <ThemeToggle />
           {isAdmin ? (
-            <Link aria-label="Add a post" className="icon-button" href="/admin#add-post" title="Add a post">
-              <svg aria-hidden="true" className="icon-button__icon icon-button__icon--add" fill="none" viewBox="0 0 24 24">
-                <path d="M12 5v14M5 12h14" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
-              </svg>
-            </Link>
+            <>
+              <Link aria-label="Add a post" className="icon-button" href="/admin#add-post" title="Add a post">
+                <svg aria-hidden="true" className="icon-button__icon icon-button__icon--add" fill="none" viewBox="0 0 24 24">
+                  <path d="M12 5v14M5 12h14" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
+                </svg>
+              </Link>
+              <form action={signOutAdmin}>
+                <button aria-label="Sign out" className="icon-button" title="Sign out" type="submit">
+                  <svg aria-hidden="true" className="icon-button__icon" fill="none" viewBox="0 0 24 24">
+                    <path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10m5-4 4-4-4-4m4 4H9" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
+                  </svg>
+                </button>
+              </form>
+            </>
           ) : (
             <Link aria-label="Sign In" className="icon-button" href="/admin" title="Sign In">
               <svg aria-hidden="true" className="icon-button__icon" fill="none" viewBox="0 0 24 24">

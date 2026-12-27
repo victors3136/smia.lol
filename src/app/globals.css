@@ -450,7 +450,7 @@ html[data-sky="night"] .pine-tree {
   -webkit-tap-highlight-color: transparent;
   opacity: 0;
   pointer-events: none;
-  --cat-appearance-duration: 18s;
+  --cat-appearance-duration: 8s;
   --cat-appearance-delay: 0s;
   animation: cat-appearance var(--cat-appearance-duration) steps(1, end) infinite;
   animation-delay: var(--cat-appearance-delay);
@@ -496,8 +496,8 @@ html[data-sky="night"] .pine-tree {
 }
 
 @keyframes cat-appearance {
-  0%, 52% { opacity: 0; pointer-events: none; }
-  56%, 94% { opacity: 1; pointer-events: auto; }
+  0%, 28% { opacity: 0; pointer-events: none; }
+  32%, 94% { opacity: 1; pointer-events: auto; }
   100% { opacity: 0; pointer-events: none; }
 }
 

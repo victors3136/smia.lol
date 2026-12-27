@@ -49,7 +49,7 @@ export function PostForm() {
           Attach a file <span className="text-[var(--muted)]">(optional)</span>
         </label>
         <input
-          accept="image/jpeg,image/png,image/webp,image/gif,text/plain,text/markdown,.txt,.md"
+          accept="image/jpeg,.jpg,.jpeg,image/png,image/webp,image/gif,text/plain,text/markdown,.txt,.md"
           className="admin-field admin-file-input block w-full cursor-pointer rounded-xl border text-sm file:mr-4 file:border-0 file:px-4 file:py-3 file:font-medium"
           id="post-file"
           name="file"
