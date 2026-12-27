@@ -9,17 +9,17 @@ export function LoginForm() {
   return (
     <form action={formAction} className="mt-8 space-y-5">
       <div>
-        <label className="mb-2 block text-sm font-medium" htmlFor="admin-email">
-          Email address
+        <label className="mb-2 block text-sm font-medium" htmlFor="admin-username">
+          Username
         </label>
         <input
           autoComplete="username"
           className="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 text-sm outline-none transition placeholder:text-[#929890] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
-          id="admin-email"
-          name="email"
-          placeholder="you@example.com"
+          id="admin-username"
+          name="username"
+          placeholder="Your username"
           required
-          type="email"
+          type="text"
         />
       </div>
 

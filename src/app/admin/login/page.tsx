@@ -26,7 +26,7 @@ export default function AdminLoginPage() {
           </p>
           <h1 className="mt-3 text-3xl font-semibold tracking-tight">Admin sign in</h1>
           <p className="mt-3 text-sm leading-6 text-[var(--muted)]">
-            Sign in with an account created in Supabase Auth and included in the server admin allowlist.
+            Sign in with your admin username and password. Your account needs the trusted admin App Metadata claim enabled.
           </p>
 
           <LoginForm />

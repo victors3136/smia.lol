@@ -1,6 +1,10 @@
 import Link from "next/link";
+import { PostCard } from "@/app/feed/post-card";
+import { getPublishedPosts } from "@/lib/posts";
 
-export default function PostsPage() {
+export default async function PostsPage() {
+  const posts = await getPublishedPosts();
+
   return (
     <main className="mx-auto min-h-screen max-w-5xl px-6 py-8 sm:px-10 sm:py-12">
       <header className="flex items-center justify-between border-b border-[var(--border)] pb-5">
@@ -23,8 +27,7 @@ export default function PostsPage() {
           A small space for photos and notes.
         </h1>
         <p className="mt-6 max-w-xl text-lg leading-8 text-[var(--muted)]">
-          Posts from the admin will live here. The public feed is ready to be
-          connected to Supabase.
+          Small notes, moments, and useful little things—shared here as they happen.
         </p>
       </section>
 
@@ -33,14 +36,20 @@ export default function PostsPage() {
           <h2 id="posts-heading" className="text-xl font-semibold">
             Latest posts
           </h2>
-          <span className="text-sm text-[var(--muted)]">Public page</span>
+          <span className="text-sm text-[var(--muted)]">{posts.length} {posts.length === 1 ? "update" : "updates"}</span>
         </div>
-        <div className="mt-6 rounded-2xl border border-dashed border-[var(--border)] bg-white/60 px-6 py-12 text-center">
-          <p className="font-medium">Nothing published yet</p>
-          <p className="mt-2 text-sm text-[var(--muted)]">
-            Once posts are connected, they will appear here.
-          </p>
-        </div>
+        {posts.length > 0 ? (
+          <div className="mt-6 grid gap-5 md:grid-cols-2">
+            {posts.map((post) => <PostCard key={post.id} post={post} />)}
+          </div>
+        ) : (
+          <div className="mt-6 rounded-2xl border border-dashed border-[var(--border)] bg-white/60 px-6 py-12 text-center">
+            <p className="font-medium">A little quiet for now</p>
+            <p className="mt-2 text-sm text-[var(--muted)]">
+              New notes and photos will find their way here.
+            </p>
+          </div>
+        )}
       </section>
     </main>
   );
