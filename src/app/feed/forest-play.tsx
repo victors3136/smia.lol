@@ -16,6 +16,7 @@ import {
   type Point,
   useForestPlay,
 } from "@/app/feed/forest-play-context";
+import { collectVisibleMotionTargets, rustleTargetsAlongPath, type MotionTarget } from "@/app/feed/forest-motion";
 
 const COOLDOWN_DURATION_MS = 2_800;
 const BASKET_IMAGE_SIZE = 64;
@@ -38,13 +39,8 @@ const KEYBOARD_MOVE_STEP = 12;
 const KEYBOARD_POINTER_ID = -1;
 const FISH_IMAGE_SIZE = 48;
 const FISH_HALF_SIZE = FISH_IMAGE_SIZE / 2;
-const TREE_RUSTLE_DURATION_MS = 650;
-const TREE_RUSTLE_KEYFRAMES: Keyframe[] = [
-  { transform: "rotate(0deg)" },
-  { transform: "rotate(-1.4deg)", offset: 0.3 },
-  { transform: "rotate(1deg)", offset: 0.65 },
-  { transform: "rotate(0deg)" },
-];
+const FISH_FOREST_RUSTLE = { padding: FISH_HALF_SIZE, duration: 650, angle: 1.4 };
+const FOREST_MOTION_SELECTOR = ".pine-tree, .forest-bush";
 const ARROW_KEY_OFFSETS: Record<string, Point> = {
   ArrowLeft: { x: -1, y: 0 },
   ArrowRight: { x: 1, y: 0 },
@@ -76,54 +72,6 @@ function getBasketKeyboardStart(rect: DOMRect): Point {
     x: rect.left + rect.width * BASKET_KEYBOARD_START.x,
     y: rect.top + rect.height * BASKET_KEYBOARD_START.y,
   };
-}
-
-function segmentIntersectsRect(from: Point, to: Point, bounds: DOMRect) {
-  const left = bounds.left - FISH_HALF_SIZE;
-  const right = bounds.right + FISH_HALF_SIZE;
-  const top = bounds.top - FISH_HALF_SIZE;
-  const bottom = bounds.bottom + FISH_HALF_SIZE;
-  const deltaX = to.x - from.x;
-  const deltaY = to.y - from.y;
-  let firstIntersection = 0;
-  let lastIntersection = 1;
-
-  for (const [direction, distance] of [
-    [-deltaX, from.x - left],
-    [deltaX, right - from.x],
-    [-deltaY, from.y - top],
-    [deltaY, bottom - from.y],
-  ]) {
-    if (direction === 0) {
-      if (distance < 0) return false;
-      continue;
-    }
-
-    const intersection = distance / direction;
-    if (direction < 0) firstIntersection = Math.max(firstIntersection, intersection);
-    else lastIntersection = Math.min(lastIntersection, intersection);
-    if (firstIntersection > lastIntersection) return false;
-  }
-
-  return true;
-}
-
-function rustleTreesAlongPath(from: Point, to: Point) {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-  document.querySelectorAll<HTMLElement>(".pine-tree").forEach((tree) => {
-    const bounds = tree.getBoundingClientRect();
-    const isVisible = getComputedStyle(tree).display !== "none" && bounds.width > 0 && bounds.height > 0;
-    const overlapsPath = segmentIntersectsRect(from, to, bounds);
-    const isAlreadyRustling = tree.getAnimations().some((animation) => animation.playState === "running");
-
-    if (isVisible && overlapsPath && !isAlreadyRustling) {
-      tree.animate(TREE_RUSTLE_KEYFRAMES, {
-        duration: TREE_RUSTLE_DURATION_MS,
-        easing: "ease-in-out",
-      });
-    }
-  });
 }
 
 export function ForestPlayProvider({ children }: { children: ReactNode }) {
@@ -160,6 +108,7 @@ export function SprotToy() {
   const fishPosition = useRef<Point | null>(null);
   const catPosition = useRef<Point | null>(null);
   const previousPoint = useRef<Point | null>(null);
+  const forestTargets = useRef<MotionTarget[]>([]);
   const direction = useRef<Point>({ x: -1, y: 0 });
   const activePointer = useRef<number | null>(null);
 
@@ -173,9 +122,10 @@ export function SprotToy() {
     activePointer.current = pointerId;
     previousPoint.current = point;
     direction.current = { x: -1, y: 0 };
+    forestTargets.current = collectVisibleMotionTargets(FOREST_MOTION_SELECTOR);
     fishPosition.current = point;
     catPosition.current = getChasePoint(point, direction.current);
-    rustleTreesAlongPath(point, point);
+    rustleTargetsAlongPath(point, point, forestTargets.current, FISH_FOREST_RUSTLE);
     moveSprite(fishImageRef.current, point);
     moveSprite(catImageRef.current, catPosition.current);
     startDrag();
@@ -183,7 +133,7 @@ export function SprotToy() {
 
   function updateAt(point: Point) {
     const previous = previousPoint.current;
-    rustleTreesAlongPath(previous ?? point, point);
+    rustleTargetsAlongPath(previous ?? point, point, forestTargets.current, FISH_FOREST_RUSTLE);
     if (previous) {
       const dx = point.x - previous.x;
       const dy = point.y - previous.y;
@@ -217,6 +167,7 @@ export function SprotToy() {
     updateAt({ x: event.clientX, y: event.clientY });
     activePointer.current = null;
     previousPoint.current = null;
+    forestTargets.current = [];
     finishDrag();
   }
 
@@ -224,6 +175,7 @@ export function SprotToy() {
     if (activePointer.current !== event.pointerId) return;
     activePointer.current = null;
     previousPoint.current = null;
+    forestTargets.current = [];
     finishDrag();
   }
 

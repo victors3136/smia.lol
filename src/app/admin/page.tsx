@@ -5,6 +5,7 @@ import { SkyLayout } from "@/app/feed/sky-layout";
 import { ThemeToggle } from "@/app/feed/theme-toggle";
 import { isAdminUser } from "@/lib/admin";
 import { createClient } from "@/lib/supabase/server";
+import { ButtonIcon } from "@/lib/button-icon";
 
 export default async function AdminPage() {
   const supabase = await createClient();
@@ -22,9 +23,7 @@ export default async function AdminPage() {
           <ThemeToggle />
           <form action={signOutAdmin}>
             <button aria-label="Sign out" className="icon-button" title="Sign out" type="submit">
-              <svg aria-hidden="true" className="icon-button__icon" fill="none" viewBox="0 0 24 24">
-                <path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10m5-4 4-4-4-4m4 4H9" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
-              </svg>
+              <ButtonIcon className="icon-button__icon" name="sign-out" />
             </button>
           </form>
         </>
@@ -32,7 +31,7 @@ export default async function AdminPage() {
       headerClassName="gap-3"
     >
       <section className="py-6 sm:py-16">
-        <div className="admin-panel rounded-3xl border p-6 shadow-sm sm:p-8" id="add-post">
+        <div className="pixel-border admin-panel p-6 shadow-sm sm:p-8" id="add-post">
           <PostForm />
         </div>
       </section>

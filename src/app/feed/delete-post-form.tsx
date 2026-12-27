@@ -1,43 +1,75 @@
 "use client";
 
-import { useActionState } from "react";
-import { type FormEvent } from "react";
+import { useActionState, useId, useRef } from "react";
 import { deletePost } from "@/app/admin/actions";
+import { ButtonIcon } from "@/lib/button-icon";
 
 export function DeletePostForm({ postId }: { postId: string }) {
   const [state, formAction, isPending] = useActionState(deletePost, { error: null });
+  const formId = useId();
+  const dialogId = useId();
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
-  function confirmDelete(event: FormEvent<HTMLFormElement>) {
-    if (!window.confirm("Delete this post and its attachment? This cannot be undone.")) {
-      event.preventDefault();
-    }
+  function closeConfirmation() {
+    dialogRef.current?.close();
   }
 
   return (
-    <form action={formAction} className="flex flex-wrap items-center gap-2" onSubmit={confirmDelete}>
-      <input name="postId" type="hidden" value={postId} />
-      <button
-        aria-label={isPending ? "Deleting post" : "Delete post"}
-        className={`icon-button delete-post-button${isPending ? " delete-post-button--pending" : ""}`}
-        disabled={isPending}
-        type="submit"
-      >
-        {isPending ? (
-          <svg aria-hidden="true" className="delete-post-icon delete-post-icon--pending" fill="none" viewBox="0 0 24 24">
-            <circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth="1.8" />
-            <path d="M12 7.5V12l3 2" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
-          </svg>
-        ) : (
-          <svg aria-hidden="true" className="delete-post-icon" fill="none" viewBox="0 0 24 24">
-            <path d="M4.5 7h15m-10 0V4.8h5V7m3.3 0-.8 12H7l-.8-12m4 3.2v5.5m3.6-5.5v5.5" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7" />
-          </svg>
+    <>
+      <form action={formAction} className="flex flex-wrap items-center gap-2" id={formId} onSubmit={closeConfirmation}>
+        <input name="postId" type="hidden" value={postId} />
+        <button
+          aria-label={isPending ? "Deleting post" : "Delete post"}
+          className={`icon-button delete-post-button${isPending ? " delete-post-button--pending" : ""}`}
+          disabled={isPending}
+          onClick={() => dialogRef.current?.showModal()}
+          title="Delete post"
+          type="button"
+        >
+          <ButtonIcon
+            className={`delete-post-icon${isPending ? " delete-post-icon--pending" : ""}`}
+            name={isPending ? "clock" : "trash"}
+          />
+        </button>
+        {state.error && (
+          <p aria-live="polite" className="w-full text-xs" role="alert">
+            {state.error}
+          </p>
         )}
-      </button>
-      {state.error && (
-        <p aria-live="polite" className="w-full text-xs" role="alert">
-          {state.error}
+      </form>
+
+      <dialog
+        aria-describedby={`${dialogId}-description`}
+        aria-labelledby={`${dialogId}-title`}
+        className="delete-confirmation pixel-border"
+        ref={dialogRef}
+      >
+        <h2 className="delete-confirmation__title" id={`${dialogId}-title`}>Delete this post?</h2>
+        <p className="delete-confirmation__description" id={`${dialogId}-description`}>
+          This will permanently delete the post and its attachment. This cannot be undone.
         </p>
-      )}
-    </form>
+        <div className="delete-confirmation__actions">
+          <button
+            aria-label="Cancel deleting post"
+            className="icon-button delete-confirmation__cancel"
+            onClick={closeConfirmation}
+            title="Cancel"
+            type="button"
+          >
+            <ButtonIcon className="icon-button__icon" name="close" />
+          </button>
+          <button
+            aria-label={isPending ? "Deleting post" : "Confirm delete post"}
+            className="icon-button delete-post-button delete-confirmation__confirm"
+            disabled={isPending}
+            form={formId}
+            title="Delete post"
+            type="submit"
+          >
+            <ButtonIcon className="icon-button__icon" name="trash" />
+          </button>
+        </div>
+      </dialog>
+    </>
   );
 }

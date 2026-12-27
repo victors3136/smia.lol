@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { AdminFormError, AdminTextField } from "@/app/admin/form-controls";
 import { signInAdmin } from "@/app/admin/actions";
+import { ButtonIcon } from "@/lib/button-icon";
 
 export function LoginForm() {
   const [state, formAction, isPending] = useActionState(signInAdmin, { error: null });
@@ -34,9 +35,7 @@ export function LoginForm() {
         type="submit"
       >
         {isPending ? "Signing in…" : "Sign in"}
-        <svg aria-hidden="true" className="icon-button__icon" fill="none" viewBox="0 0 24 24">
-          <path d="M5 12h13m-5-5 5 5-5 5" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
-        </svg>
+        <ButtonIcon className="icon-button__icon" name="arrow-right" />
       </button>
     </form>
   );

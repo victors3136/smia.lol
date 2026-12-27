@@ -9,7 +9,7 @@ export default function AdminLoginPage() {
       headerActions={<ThemeToggle />}
     >
       <section className="flex flex-1 items-center justify-center py-12">
-        <div className="admin-panel w-full max-w-md rounded-3xl border p-7 shadow-sm sm:p-10">
+        <div className="pixel-border admin-panel w-full max-w-md p-7 shadow-sm sm:p-10">
           <div className="login-lock-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path d="M7.5 10V7.5a4.5 4.5 0 0 1 9 0V10m-11 0h13v10h-13V10Z" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />

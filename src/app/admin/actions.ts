@@ -3,75 +3,22 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import {
-  MAX_DOCUMENT_UPLOAD_SIZE,
-  MAX_DOCUMENT_UPLOAD_LABEL,
-  MAX_IMAGE_UPLOAD_SIZE,
-  MAX_IMAGE_UPLOAD_LABEL,
   MAX_POST_CONTENT_LENGTH,
   MAX_POST_TITLE_LENGTH,
+  POST_MEDIA_BUCKET,
+  UPLOAD_LIMITS,
 } from "@/lib/app-constants";
 import { getAdminLoginEmail, hasConfiguredAdmins, isAdminUser } from "@/lib/admin";
+import { getUploadInfo, sanitizeUploadFileName } from "@/lib/upload-validation";
 import { createClient } from "@/lib/supabase/server";
 
-const MEDIA_BUCKET = "post-media";
 const FILE_NAME_MAX_LENGTH = 180;
-const MEDIA_CACHE_MAX_AGE_SECONDS = "31536000";
 const POST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const STORAGE_OBJECT_PATH_PATTERN = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(jpg|png|gif|webp|txt|md)$/i;
 
 type PostFormState = {
   error: string | null;
 };
-
-type ValidatedUpload =
-  | { kind: "image" | "document"; extension: string; mimeType: string; fileName: string }
-  | { error: string };
-
-type ImageFormat = {
-  extension: string;
-  mimeType: string;
-  matches: (header: Uint8Array) => boolean;
-};
-
-const IMAGE_FORMATS: Record<string, ImageFormat> = {
-  jpg: { extension: "jpg", mimeType: "image/jpeg", matches: (header) => header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff },
-  jpeg: { extension: "jpg", mimeType: "image/jpeg", matches: (header) => header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff },
-  png: { extension: "png", mimeType: "image/png", matches: (header) => header.slice(0, 8).join(",") === "137,80,78,71,13,10,26,10" },
-  gif: { extension: "gif", mimeType: "image/gif", matches: (header) => ["GIF87a", "GIF89a"].includes(new TextDecoder().decode(header.slice(0, 6))) },
-  webp: {
-    extension: "webp",
-    mimeType: "image/webp",
-    matches: (header) => new TextDecoder().decode(header.slice(0, 4)) === "RIFF" &&
-      new TextDecoder().decode(header.slice(8, 12)) === "WEBP",
-  },
-};
-
-const DOCUMENT_EXTENSIONS = new Set(["txt", "md", "markdown"]);
-
-function sanitizeFileName(name: string) {
-  return name.split(/[\\/]/).pop()?.replace(/[\u0000-\u001f\u007f]/g, "").trim() || "upload";
-}
-
-async function validateDocument(file: File, extension: string, fileName: string): Promise<ValidatedUpload> {
-  if (file.size > MAX_DOCUMENT_UPLOAD_SIZE) {
-    return { error: `Text and Markdown files must be ${MAX_DOCUMENT_UPLOAD_LABEL} or smaller.` };
-  }
-
-  try {
-    const contents = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
-    if (contents.includes("\u0000")) {
-      return { error: "Text files cannot contain binary data." };
-    }
-  } catch {
-    return { error: "Text and Markdown files must use UTF-8 encoding." };
-  }
-
-  return {
-    kind: "document",
-    extension: extension === "markdown" ? "md" : extension,
-    mimeType: extension === "txt" ? "text/plain" : "text/markdown",
-    fileName,
-  };
-}
 
 async function getAdminClient() {
   const supabase = await createClient();
@@ -84,38 +31,74 @@ async function getAdminClient() {
   return { supabase, user };
 }
 
-async function validateUpload(file: File): Promise<ValidatedUpload> {
-  if (file.size === 0) {
-    return { error: "The selected file is empty." };
+export async function preparePostUpload(fileNameValue: string, fileSize: number) {
+  if (!hasConfiguredAdmins()) {
+    return { error: "Admin upload is not configured on this server yet." };
   }
 
-  const fileName = sanitizeFileName(file.name);
-  const extension = fileName.split(".").pop()?.toLowerCase();
-  const imageFormat = extension ? IMAGE_FORMATS[extension] : undefined;
+  const admin = await getAdminClient();
+  if (!admin) {
+    return { error: "Your admin session has expired. Sign in again to upload." };
+  }
 
-  if (imageFormat) {
-    if (file.size > MAX_IMAGE_UPLOAD_SIZE) {
-      return { error: `Images must be ${MAX_IMAGE_UPLOAD_LABEL} or smaller.` };
+  const fileName = sanitizeUploadFileName(fileNameValue);
+  const uploadInfo = getUploadInfo(fileName);
+  if (!uploadInfo) {
+    return { error: "Choose a JPEG, PNG, GIF, WebP, .txt, or .md file." };
+  }
+
+  const limit = UPLOAD_LIMITS[uploadInfo.kind];
+  if (!Number.isSafeInteger(fileSize) || fileSize <= 0 || fileSize > limit.bytes) {
+    return { error: `${limit.fileLabel} must be ${limit.sizeLabel} or smaller.` };
+  }
+
+  return {
+    error: null,
+    path: `${admin.user.id}/${crypto.randomUUID()}.${uploadInfo.extension}`,
+    fileName: fileName.slice(0, FILE_NAME_MAX_LENGTH),
+    fileKind: uploadInfo.kind,
+    mimeType: uploadInfo.mimeType,
+  };
+}
+
+async function verifyUploadedFile(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  path: string,
+  fileName: string,
+) {
+  const uploadInfo = getUploadInfo(fileName);
+  if (!uploadInfo) return "The uploaded file type is not supported.";
+
+  const limit = UPLOAD_LIMITS[uploadInfo.kind];
+
+  try {
+    const publicUrl = supabase.storage.from(POST_MEDIA_BUCKET).getPublicUrl(path).data.publicUrl;
+    const response = await fetch(publicUrl, { method: "HEAD", cache: "no-store" });
+    if (!response.ok) return "Upload did not complete. Please try uploading the file again.";
+
+    const size = Number(response.headers.get("content-length"));
+    if (!Number.isSafeInteger(size) || size <= 0) {
+      return "The upload completed, but its size could not be verified. Please retry.";
     }
+    if (size > limit.bytes) return `This file is too large. ${limit.fileLabel} must be ${limit.sizeLabel} or smaller.`;
 
-    const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
-    if (imageFormat.matches(header)) {
-      return {
-        kind: "image",
-        extension: imageFormat.extension,
-        mimeType: imageFormat.mimeType,
-        fileName,
-      };
+    const contentType = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+    if (contentType !== uploadInfo.mimeType) {
+      return "The uploaded file type does not match its filename.";
     }
-
-    return { error: "The file contents do not match its filename type." };
+  } catch {
+    return "The upload could not be verified. Check your connection and try again.";
   }
 
-  if (extension && DOCUMENT_EXTENSIONS.has(extension)) {
-    return validateDocument(file, extension, fileName);
-  }
+  return null;
+}
 
-  return { error: "Choose a JPEG, PNG, GIF, or WebP image, or a .txt/.md file." };
+async function removeUploadedFile(supabase: Awaited<ReturnType<typeof createClient>>, path: string) {
+  try {
+    await supabase.storage.from(POST_MEDIA_BUCKET).remove([path]);
+  } catch {
+    console.error("Unable to remove a failed post attachment.");
+  }
 }
 
 export async function signInAdmin(
@@ -174,7 +157,9 @@ export async function createPost(
 
   const rawTitle = formData.get("title");
   const rawContent = formData.get("content");
-  const rawFile = formData.get("file");
+  const rawFilePath = formData.get("filePath");
+  const rawFileName = formData.get("fileName");
+  const rawFileKind = formData.get("fileKind");
   const title = typeof rawTitle === "string" ? rawTitle.trim() : "";
   const content = typeof rawContent === "string" ? rawContent.trim() : "";
 
@@ -185,37 +170,34 @@ export async function createPost(
     return { error: `Notes must be ${MAX_POST_CONTENT_LENGTH.toLocaleString("en-US")} characters or fewer.` };
   }
 
-  const file = rawFile instanceof File && rawFile.size > 0 ? rawFile : null;
-  if (!content && !file) {
+  const hasAttachment = typeof rawFilePath === "string" || typeof rawFileName === "string" || typeof rawFileKind === "string";
+  if (!content && !hasAttachment) {
     return { error: "Add a note or attach a file before publishing." };
   }
 
   let uploadedPath: string | null = null;
-  let fileInfo: Exclude<ValidatedUpload, { error: string }> | null = null;
+  let fileInfo: { kind: "image" | "document"; fileName: string } | null = null;
 
-  if (file) {
-    const validation = await validateUpload(file);
-    if ("error" in validation) {
-      return { error: validation.error };
+  if (hasAttachment) {
+    if (typeof rawFilePath !== "string" || typeof rawFileName !== "string" || typeof rawFileKind !== "string") {
+      return { error: "The attachment details are incomplete. Select the file again and retry." };
     }
 
-    fileInfo = validation;
-    uploadedPath = `${admin.user.id}/${crypto.randomUUID()}.${fileInfo.extension}`;
+    const fileName = sanitizeUploadFileName(rawFileName);
+    const uploadInfo = getUploadInfo(fileName);
+    const pathMatch = STORAGE_OBJECT_PATH_PATTERN.exec(rawFilePath);
+    if (!pathMatch || pathMatch[1] !== admin.user.id || !uploadInfo || uploadInfo.kind !== rawFileKind ||
+      rawFilePath.split(".").pop()?.toLowerCase() !== uploadInfo.extension) {
+      return { error: "The attachment details are invalid. Select the file again and retry." };
+    }
 
-    try {
-      const { error } = await admin.supabase.storage
-        .from(MEDIA_BUCKET)
-        .upload(uploadedPath, file, {
-          cacheControl: MEDIA_CACHE_MAX_AGE_SECONDS,
-          contentType: fileInfo.mimeType,
-          upsert: false,
-        });
+    uploadedPath = rawFilePath;
+    fileInfo = { kind: uploadInfo.kind, fileName };
 
-      if (error) {
-        return { error: "The file could not be uploaded. Check the Storage bucket and policies." };
-      }
-    } catch {
-      return { error: "The file could not be uploaded. Check the Storage bucket and policies." };
+    const verificationError = await verifyUploadedFile(admin.supabase, uploadedPath, fileName);
+    if (verificationError) {
+      await removeUploadedFile(admin.supabase, uploadedPath);
+      return { error: verificationError };
     }
   }
 
@@ -223,15 +205,15 @@ export async function createPost(
     author_id: admin.user.id,
     title: title || null,
     content: content || null,
-    file_bucket: MEDIA_BUCKET,
+    file_bucket: POST_MEDIA_BUCKET,
     file_path: uploadedPath,
-    file_name: fileInfo?.fileName?.slice(0, FILE_NAME_MAX_LENGTH) ?? null,
+    file_name: fileInfo?.fileName.slice(0, FILE_NAME_MAX_LENGTH) ?? null,
     file_kind: fileInfo?.kind ?? null,
   });
 
   if (insertError) {
     if (uploadedPath) {
-      await admin.supabase.storage.from(MEDIA_BUCKET).remove([uploadedPath]);
+      await removeUploadedFile(admin.supabase, uploadedPath);
     }
     return { error: "The post could not be published. Apply the posts migration and verify the admin database policies." };
   }
@@ -275,10 +257,10 @@ export async function deletePost(
     return { error: "The post could not be deleted. Please try again." };
   }
 
-  if (post.file_path && post.file_bucket === MEDIA_BUCKET) {
+  if (post.file_path && post.file_bucket === POST_MEDIA_BUCKET) {
     const { error: storageError } = await admin.supabase
       .storage
-      .from(MEDIA_BUCKET)
+      .from(POST_MEDIA_BUCKET)
       .remove([post.file_path]);
 
     if (storageError) {

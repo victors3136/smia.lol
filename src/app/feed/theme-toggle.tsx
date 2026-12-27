@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
+import { DayIcon, NightIcon, SunriseIcon, SunsetIcon } from "@/app/feed/theme-icons";
 import {
   applySkyMode,
   getDefaultSkyMode,
+  getNextSkyMode,
   getStoredSkyMode,
   saveSkyMode,
   subscribeToSkyMode,
@@ -16,28 +18,24 @@ export function ThemeToggle() {
     applySkyMode(mode);
   }, [mode]);
 
-  function toggleMode() {
-    saveSkyMode(mode === "day" ? "night" : "day");
+  function cycleMode() {
+    saveSkyMode(getNextSkyMode(mode));
   }
+
+  const nextMode = getNextSkyMode(mode);
 
   return (
     <button
-      aria-label={`Switch to ${mode === "day" ? "night" : "day"} sky`}
-      aria-pressed={mode === "night"}
+      aria-label={`Switch to ${nextMode} sky`}
       className="icon-button"
-      onClick={toggleMode}
+      onClick={cycleMode}
+      title={`Current sky: ${mode}. Switch to ${nextMode}.`}
       type="button"
     >
-      <svg aria-hidden="true" className="icon-button__icon" fill="none" viewBox="0 0 24 24">
-        {mode === "day" ? (
-          <>
-            <circle cx="12" cy="12" r="3.8" fill="currentColor" />
-            <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" stroke="currentColor" strokeLinecap="round" strokeWidth="1.6" />
-          </>
-        ) : (
-          <path d="M20.2 15.1A8.8 8.8 0 0 1 8.9 3.8 8.9 8.9 0 1 0 20.2 15.1Z" fill="currentColor" />
-        )}
-      </svg>
+      {mode === "day" && <DayIcon />}
+      {mode === "night" && <NightIcon />}
+      {mode === "sunrise" && <SunriseIcon />}
+      {mode === "sunset" && <SunsetIcon />}
     </button>
   );
 }

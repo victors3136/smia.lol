@@ -4,21 +4,21 @@ import { useState } from "react";
 import { PostCard } from "@/app/feed/post-card";
 import type { FeedCursor, FeedPost } from "@/lib/posts";
 import type { FeedPage } from "@/lib/feed-page";
+import { ButtonIcon } from "@/lib/button-icon";
 
 export function PostFeed({
   initialPosts,
   initialHasMore,
+  initialNextCursor,
   isAdmin,
 }: {
   initialPosts: FeedPost[];
   initialHasMore: boolean;
+  initialNextCursor: FeedCursor | null;
   isAdmin: boolean;
 }) {
   const [posts, setPosts] = useState(initialPosts);
-  const [cursor, setCursor] = useState<FeedCursor | null>(() => {
-    const lastPost = initialPosts.at(-1);
-    return lastPost ? { createdAt: lastPost.created_at, id: lastPost.id } : null;
-  });
+  const [cursor, setCursor] = useState(initialNextCursor);
   const [hasMore, setHasMore] = useState(initialHasMore);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,9 +69,7 @@ export function PostFeed({
             onClick={loadMore}
             type="button"
           >
-            <svg aria-hidden="true" className={isLoading ? "feed-more-icon feed-more-icon--loading" : "feed-more-icon"} fill="none" viewBox="0 0 24 24">
-              <path d="M12 4v15m0 0 6-6m-6 6-6-6" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7" />
-            </svg>
+            <ButtonIcon className={isLoading ? "feed-more-icon feed-more-icon--loading" : "feed-more-icon"} name="arrow-down" />
           </button>
         </div>
       )}

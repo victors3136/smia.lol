@@ -7,7 +7,8 @@ A small public post feed with an admin-only composer for notes, images, and text
 ## Features
 
 - Chronological feed with cursor-based pagination and an image lightbox.
-- Day/night sky preference saved in the browser.
+- Day, night, pink sunrise, and orange sunset themes saved in the browser.
+- Shared rounded pixel-step outlines across post cards and admin surfaces.
 - Admin sign-in, post publishing, attachment uploads, and post deletion.
 - Responsive forest scene with one roaming cat. Press or touch and hold the cat to make it smile; drag the fish from its basket to make it chase.
 - Simplified mobile scene and reduced-motion support.
@@ -25,7 +26,7 @@ A small public post feed with an admin-only composer for notes, images, and text
 - `src/app/feed/`: shared sky layout, post cards, image lightbox, forest, cat, and fish interaction.
 - `src/app/admin/`: protected composer, server actions, and login form.
 - `src/lib/`: Supabase clients, admin checks, post queries, app constraints, feed paging, and sky preference helpers.
-- `public/`: logo, cat/fish/basket sprites, bushes, and tree SVGs.
+- `public/`: logo, cat/fish/basket sprites, bushes, tree SVGs, and button icons in `public/icons/`.
 - `supabase/migrations/`: posts schema, RLS policies, and Storage policies.
 
 ## Local development
@@ -45,7 +46,7 @@ The app's server-side admin checks require both `app_metadata.is_admin` and `ADM
 
 The admin page authenticates the mapped Supabase Auth user. Changing that user's Auth password changes the password accepted by the page and requires signing in again. The separate Supabase database password is not used by this app.
 
-The composer allows JPEG, PNG, GIF, or WebP images up to 5 MB, and UTF-8 `.txt` or `.md` documents up to 1 MB. Each post can have a title, plain-text note, and one attachment.
+The composer allows JPEG, PNG, GIF, or WebP images up to 20 MB, and UTF-8 `.txt` or `.md` documents up to 2 MB. Files upload directly to Supabase Storage in resumable chunks, with progress and upload-stage errors; only post metadata goes through the Next.js Server Action. This avoids proxying large multipart bodies through Vercel Functions. Each post can have a title, plain-text note, and one attachment.
 
 ## Database migrations
 

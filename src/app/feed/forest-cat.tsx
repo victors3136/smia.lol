@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import { useForestPlay } from "@/app/feed/forest-play-context";
+import { collectVisibleMotionTargets, rustleTargetsAlongPath, type MotionPoint } from "@/app/feed/forest-motion";
 
 const CAT_MIN_X_PERCENT = 7;
 const CAT_MAX_X_PERCENT = 93;
@@ -17,12 +18,19 @@ const CAT_MIN_Y_PERCENT = 4;
 const CAT_MAX_Y_PERCENT = 88;
 const MIN_POSITION_CHANGE_PERCENT = 24;
 const MAX_POSITION_ATTEMPTS = 8;
+const CAT_BUSH_RUSTLE = { padding: 28, duration: 700, angle: 1.1 };
 
 function randomBetween(min: number, max: number) {
   return min + Math.random() * (max - min);
 }
 
+function getCenter(element: HTMLElement): MotionPoint {
+  const bounds = element.getBoundingClientRect();
+  return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+}
+
 function randomizeCatPosition(cat: HTMLButtonElement) {
+  const previousPosition = getCenter(cat);
   const previousX = Number.parseFloat(cat.style.getPropertyValue("--cat-x"));
   const previousY = Number.parseFloat(cat.style.getPropertyValue("--cat-y"));
   let x = previousX;
@@ -42,6 +50,8 @@ function randomizeCatPosition(cat: HTMLButtonElement) {
 
   cat.style.setProperty("--cat-x", `${x}%`);
   cat.style.setProperty("--cat-y", `${y}%`);
+
+  return { from: previousPosition, to: getCenter(cat) };
 }
 
 function isActivationKey(key: string) {
@@ -89,7 +99,8 @@ export function ForestCat() {
 
   function handleAnimationIteration(event: ReactAnimationEvent<HTMLButtonElement>) {
     if (event.target === event.currentTarget && event.animationName === "cat-appearance") {
-      randomizeCatPosition(event.currentTarget);
+      const { from, to } = randomizeCatPosition(event.currentTarget);
+      rustleTargetsAlongPath(from, to, collectVisibleMotionTargets(".forest-bush"), CAT_BUSH_RUSTLE);
     }
   }
 
