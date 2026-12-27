@@ -17,7 +17,6 @@ export function LoginForm() {
           className="admin-field w-full rounded-xl border px-4 py-3 text-sm outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
           id="admin-username"
           name="username"
-          placeholder="Your username"
           required
           type="text"
         />
@@ -32,7 +31,6 @@ export function LoginForm() {
           className="admin-field w-full rounded-xl border px-4 py-3 text-sm outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
           id="admin-password"
           name="password"
-          placeholder="Your password"
           required
           type="password"
         />
