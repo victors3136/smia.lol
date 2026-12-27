@@ -335,6 +335,14 @@ html[data-sky="night"] .forest-bush {
   pointer-events: none;
 }
 
+.sprot-chase-layer--idle {
+  display: none;
+}
+
+.sprot-chase-layer--cooldown .sprot-dragged-fish {
+  display: none;
+}
+
 .sprot-dragged-fish,
 .sprot-chasing-cat {
   position: fixed;

@@ -36,6 +36,15 @@ const CAT_EDGE_PADDING = 28;
 const MIN_POINTER_DELTA = 1;
 const KEYBOARD_MOVE_STEP = 12;
 const KEYBOARD_POINTER_ID = -1;
+const FISH_IMAGE_SIZE = 48;
+const FISH_HALF_SIZE = FISH_IMAGE_SIZE / 2;
+const TREE_RUSTLE_DURATION_MS = 650;
+const TREE_RUSTLE_KEYFRAMES: Keyframe[] = [
+  { transform: "rotate(0deg)" },
+  { transform: "rotate(-1.4deg)", offset: 0.3 },
+  { transform: "rotate(1deg)", offset: 0.65 },
+  { transform: "rotate(0deg)" },
+];
 const ARROW_KEY_OFFSETS: Record<string, Point> = {
   ArrowLeft: { x: -1, y: 0 },
   ArrowRight: { x: 1, y: 0 },
@@ -69,21 +78,65 @@ function getBasketKeyboardStart(rect: DOMRect): Point {
   };
 }
 
+function segmentIntersectsRect(from: Point, to: Point, bounds: DOMRect) {
+  const left = bounds.left - FISH_HALF_SIZE;
+  const right = bounds.right + FISH_HALF_SIZE;
+  const top = bounds.top - FISH_HALF_SIZE;
+  const bottom = bounds.bottom + FISH_HALF_SIZE;
+  const deltaX = to.x - from.x;
+  const deltaY = to.y - from.y;
+  let firstIntersection = 0;
+  let lastIntersection = 1;
+
+  for (const [direction, distance] of [
+    [-deltaX, from.x - left],
+    [deltaX, right - from.x],
+    [-deltaY, from.y - top],
+    [deltaY, bottom - from.y],
+  ]) {
+    if (direction === 0) {
+      if (distance < 0) return false;
+      continue;
+    }
+
+    const intersection = distance / direction;
+    if (direction < 0) firstIntersection = Math.max(firstIntersection, intersection);
+    else lastIntersection = Math.min(lastIntersection, intersection);
+    if (firstIntersection > lastIntersection) return false;
+  }
+
+  return true;
+}
+
+function rustleTreesAlongPath(from: Point, to: Point) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+  document.querySelectorAll<HTMLElement>(".pine-tree").forEach((tree) => {
+    const bounds = tree.getBoundingClientRect();
+    const isVisible = getComputedStyle(tree).display !== "none" && bounds.width > 0 && bounds.height > 0;
+    const overlapsPath = segmentIntersectsRect(from, to, bounds);
+    const isAlreadyRustling = tree.getAnimations().some((animation) => animation.playState === "running");
+
+    if (isVisible && overlapsPath && !isAlreadyRustling) {
+      tree.animate(TREE_RUSTLE_KEYFRAMES, {
+        duration: TREE_RUSTLE_DURATION_MS,
+        easing: "ease-in-out",
+      });
+    }
+  });
+}
+
 export function ForestPlayProvider({ children }: { children: ReactNode }) {
   const [play, setPlay] = useState(initialPlayState);
   const cooldownTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const startDrag = useCallback((fish: Point, cat: Point) => {
+  const startDrag = useCallback(() => {
     if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
-    setPlay({ phase: "dragging", fish, cat });
-  }, []);
-
-  const moveDrag = useCallback((fish: Point, cat: Point) => {
-    setPlay((current) => current.phase === "dragging" ? { ...current, fish, cat } : current);
+    setPlay({ phase: "dragging" });
   }, []);
 
   const finishDrag = useCallback(() => {
-    setPlay((current) => current.phase === "dragging" ? { ...current, phase: "cooldown", fish: null } : current);
+    setPlay((current) => current.phase === "dragging" ? { phase: "cooldown" } : current);
     cooldownTimer.current = setTimeout(() => {
       setPlay(initialPlayState);
       cooldownTimer.current = null;
@@ -94,27 +147,43 @@ export function ForestPlayProvider({ children }: { children: ReactNode }) {
     if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
   }, []);
 
-  const value = useMemo(() => ({ ...play, startDrag, moveDrag, finishDrag }), [play, startDrag, moveDrag, finishDrag]);
+  const value = useMemo(() => ({ ...play, startDrag, finishDrag }), [play, startDrag, finishDrag]);
 
   return <ForestPlayContext.Provider value={value}>{children}</ForestPlayContext.Provider>;
 }
 
 export function SprotToy() {
-  const { phase, fish, cat, startDrag, moveDrag, finishDrag } = useForestPlay();
+  const { phase, startDrag, finishDrag } = useForestPlay();
   const basketRef = useRef<HTMLButtonElement>(null);
+  const fishImageRef = useRef<HTMLImageElement>(null);
+  const catImageRef = useRef<HTMLImageElement>(null);
+  const fishPosition = useRef<Point | null>(null);
+  const catPosition = useRef<Point | null>(null);
   const previousPoint = useRef<Point | null>(null);
   const direction = useRef<Point>({ x: -1, y: 0 });
   const activePointer = useRef<number | null>(null);
+
+  function moveSprite(image: HTMLImageElement | null, point: Point) {
+    if (!image) return;
+    image.style.left = `${point.x}px`;
+    image.style.top = `${point.y}px`;
+  }
 
   function startAt(point: Point, pointerId: number) {
     activePointer.current = pointerId;
     previousPoint.current = point;
     direction.current = { x: -1, y: 0 };
-    startDrag(point, getChasePoint(point, direction.current));
+    fishPosition.current = point;
+    catPosition.current = getChasePoint(point, direction.current);
+    rustleTreesAlongPath(point, point);
+    moveSprite(fishImageRef.current, point);
+    moveSprite(catImageRef.current, catPosition.current);
+    startDrag();
   }
 
   function updateAt(point: Point) {
     const previous = previousPoint.current;
+    rustleTreesAlongPath(previous ?? point, point);
     if (previous) {
       const dx = point.x - previous.x;
       const dy = point.y - previous.y;
@@ -122,7 +191,10 @@ export function SprotToy() {
       if (magnitude > MIN_POINTER_DELTA) direction.current = { x: dx / magnitude, y: dy / magnitude };
     }
     previousPoint.current = point;
-    moveDrag(point, getChasePoint(point, direction.current));
+    fishPosition.current = point;
+    catPosition.current = getChasePoint(point, direction.current);
+    moveSprite(fishImageRef.current, point);
+    moveSprite(catImageRef.current, catPosition.current);
   }
 
   function handlePointerDown(event: PointerEvent<HTMLButtonElement>) {
@@ -171,6 +243,7 @@ export function SprotToy() {
       return;
     }
 
+    const fish = fishPosition.current;
     if (phase !== "dragging" || !fish) return;
     const offset = ARROW_KEY_OFFSETS[event.key];
     if (!offset) return;
@@ -208,30 +281,26 @@ export function SprotToy() {
         <Image alt="" aria-hidden="true" className="sprot-basket-image" draggable={false} height={64} src="/sprot-basket.png" width={64} />
       </button>
 
-      {phase !== "idle" && cat && (
-        <div aria-hidden="true" className="sprot-chase-layer">
-          {phase === "dragging" && fish && (
-            <Image
-              alt=""
-              className="sprot-dragged-fish"
-              draggable={false}
-              height={32}
-              src="/sprot.svg"
-              style={{ left: fish.x, top: fish.y }}
-              width={32}
-            />
-          )}
-          <Image
-            alt=""
-            className="sprot-chasing-cat"
-            draggable={false}
-            height={32}
-            src={phase === "dragging" ? "/cat-smile.svg" : "/cat-frown.svg"}
-            style={{ left: cat.x, top: cat.y }}
-            width={32}
-          />
-        </div>
-      )}
+      <div aria-hidden="true" className={`sprot-chase-layer sprot-chase-layer--${phase}`}>
+        <Image
+          alt=""
+          className="sprot-dragged-fish"
+          draggable={false}
+          height={32}
+          ref={fishImageRef}
+          src="/sprot.svg"
+          width={32}
+        />
+        <Image
+          alt=""
+          className="sprot-chasing-cat"
+          draggable={false}
+          height={32}
+          ref={catImageRef}
+          src={phase === "dragging" ? "/cat-smile.svg" : "/cat-eating.svg"}
+          width={32}
+        />
+      </div>
     </>
   );
 }
