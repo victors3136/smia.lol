@@ -15,7 +15,7 @@ export function PostForm() {
           Title <span className="text-[var(--muted)]">(optional)</span>
         </label>
         <input
-          className="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 text-sm outline-none transition placeholder:text-[#929890] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
+          className="admin-field w-full rounded-xl border px-4 py-3 text-sm outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
           id="post-title"
           maxLength={160}
           name="title"
@@ -29,7 +29,7 @@ export function PostForm() {
           Note
         </label>
         <textarea
-          className="min-h-36 w-full resize-y rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 text-sm leading-6 outline-none transition placeholder:text-[#929890] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
+          className="admin-field min-h-36 w-full resize-y rounded-xl border px-4 py-3 text-sm leading-6 outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
           id="post-content"
           maxLength={10000}
           name="content"
@@ -45,27 +45,38 @@ export function PostForm() {
         </label>
         <input
           accept="image/jpeg,image/png,image/webp,image/gif,text/plain,text/markdown,.txt,.md"
-          className="block w-full cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm file:mr-4 file:border-0 file:bg-[#eaf0eb] file:px-4 file:py-3 file:font-medium file:text-[var(--accent)] hover:file:bg-[#dfe9e1]"
+          className="admin-field admin-file-input block w-full cursor-pointer rounded-xl border text-sm file:mr-4 file:border-0 file:px-4 file:py-3 file:font-medium"
           id="post-file"
           name="file"
           type="file"
         />
-        <p className="mt-2 text-xs leading-5 text-[var(--muted)]">
+        <p className="mt-2 text-xs leading-5">
           Images (JPEG, PNG, WebP, GIF) up to 5 MB, or .txt/.md documents up to 1 MB.
         </p>
       </div>
 
       {state.error && (
-        <p aria-live="polite" className="rounded-xl bg-red-50 px-4 py-3 text-sm leading-5 text-red-800" role="alert">
+        <p aria-live="polite" className="admin-error rounded-xl border px-4 py-3 text-sm leading-5" role="alert">
           {state.error}
         </p>
       )}
       <button
-        className="rounded-xl bg-[var(--accent)] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#244b39] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-65"
+        aria-label={isPending ? "Publishing post" : "Publish post"}
+        className={`icon-button form-submit-button${isPending ? " form-submit-button--pending" : ""}`}
         disabled={isPending}
+        title={isPending ? "Publishing post" : "Publish post"}
         type="submit"
       >
-        {isPending ? "Publishing…" : "Publish post"}
+        <svg aria-hidden="true" className="icon-button__icon" fill="none" viewBox="0 0 24 24">
+          {isPending ? (
+            <>
+              <circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth="1.6" />
+              <path d="M12 7.5V12l3 2" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
+            </>
+          ) : (
+            <path d="m5 12.5 4.3 4.3L19 7" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.9" />
+          )}
+        </svg>
       </button>
     </form>
   );

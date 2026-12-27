@@ -14,7 +14,7 @@ export function LoginForm() {
         </label>
         <input
           autoComplete="username"
-          className="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 text-sm outline-none transition placeholder:text-[#929890] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
+          className="admin-field w-full rounded-xl border px-4 py-3 text-sm outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
           id="admin-username"
           name="username"
           placeholder="Your username"
@@ -29,7 +29,7 @@ export function LoginForm() {
         </label>
         <input
           autoComplete="current-password"
-          className="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] px-4 py-3 text-sm outline-none transition placeholder:text-[#929890] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
+          className="admin-field w-full rounded-xl border px-4 py-3 text-sm outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
           id="admin-password"
           name="password"
           placeholder="Your password"
@@ -39,17 +39,20 @@ export function LoginForm() {
       </div>
 
       {state.error && (
-        <p aria-live="polite" className="rounded-xl bg-red-50 px-4 py-3 text-sm leading-5 text-red-800" role="alert">
+        <p aria-live="polite" className="admin-error rounded-xl border px-4 py-3 text-sm leading-5" role="alert">
           {state.error}
         </p>
       )}
 
       <button
-        className="flex w-full items-center justify-center rounded-xl bg-[var(--accent)] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#244b39] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-65"
+        className="flat-button admin-primary-button w-full justify-center gap-2 py-3 text-sm font-semibold"
         disabled={isPending}
         type="submit"
       >
         {isPending ? "Signing in…" : "Sign in"}
+        <svg aria-hidden="true" className="icon-button__icon" fill="none" viewBox="0 0 24 24">
+          <path d="M5 12h13m-5-5 5 5-5 5" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
+        </svg>
       </button>
     </form>
   );

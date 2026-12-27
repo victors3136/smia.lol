@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
+import { SkyPreference } from "@/app/sky-preference";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Posts",
-  description: "A simple place to share photos and notes.",
+  title: "Smiamporium",
+  icons: {
+    icon: "/hedgehog-icon.svg",
+    shortcut: "/hedgehog-icon.svg",
+  },
 };
 
 export default function RootLayout({
@@ -13,7 +17,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <SkyPreference />
+        {children}
+      </body>
     </html>
   );
 }

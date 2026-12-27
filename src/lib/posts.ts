@@ -12,18 +12,33 @@ export type FeedPost = {
   attachment_url: string | null;
 };
 
-export async function getPublishedPosts(limit = 50): Promise<FeedPost[]> {
+export type FeedCursor = {
+  createdAt: string;
+  id: string;
+};
+
+export async function getPublishedPostsPage(
+  limit: number,
+  cursor?: FeedCursor,
+): Promise<FeedPost[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase
+  let query = supabase
     .from("posts")
     .select("id, title, content, file_bucket, file_path, file_name, file_kind, created_at")
     .eq("published", true)
     .order("created_at", { ascending: false })
-    .limit(limit);
+    .order("id", { ascending: false });
+
+  if (cursor) {
+    query = query.or(
+      `created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`,
+    );
+  }
+
+  const { data, error } = await query.limit(limit);
 
   if (error) {
-    console.error("Unable to load public feed:", error.message);
-    return [];
+    throw new Error(`Unable to load public feed: ${error.message}`);
   }
 
   return (data ?? []).map((post) => ({
@@ -32,4 +47,13 @@ export async function getPublishedPosts(limit = 50): Promise<FeedPost[]> {
       ? supabase.storage.from(post.file_bucket).getPublicUrl(post.file_path).data.publicUrl
       : null,
   })) as FeedPost[];
+}
+
+export async function getPublishedPosts(limit = 50): Promise<FeedPost[]> {
+  try {
+    return await getPublishedPostsPage(limit);
+  } catch (error) {
+    console.error(error);
+    return [];
+  }
 }

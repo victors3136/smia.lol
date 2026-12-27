@@ -14,47 +14,34 @@ export default async function AdminPage() {
   }
 
   return (
-    <main className="mx-auto min-h-screen max-w-4xl px-6 py-8 sm:px-10 sm:py-12">
+    <main className="admin-page mx-auto min-h-screen max-w-4xl px-6 py-8 sm:px-10 sm:py-12">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)] pb-5">
         <div>
-          <p className="text-xs font-medium uppercase tracking-[0.18em] text-[var(--accent)]">
-            Admin
-          </p>
-          <h1 className="mt-1 text-xl font-semibold">Dashboard</h1>
+          <h1 className="text-xl font-semibold">New post</h1>
         </div>
         <div className="flex items-center gap-5">
-          <Link className="text-sm text-[var(--muted)] transition hover:text-[var(--accent)]" href="/">
-            View public page
+          <Link aria-label="Back to posts" className="icon-button" href="/" title="Back to posts">
+            <svg aria-hidden="true" className="icon-button__icon" fill="none" viewBox="0 0 24 24">
+              <path d="M19 12H5m0 0 6 6m-6-6 6-6" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
+            </svg>
           </Link>
           <form action={signOutAdmin}>
             <button
-              className="rounded-full border border-[var(--border)] bg-white px-4 py-2 text-sm font-medium transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+              aria-label="Sign out"
+              className="icon-button"
+              title="Sign out"
               type="submit"
             >
-              Sign out
+              <svg aria-hidden="true" className="icon-button__icon" fill="none" viewBox="0 0 24 24">
+                <path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10m5-4 4-4-4-4m4 4H9" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
+              </svg>
             </button>
           </form>
         </div>
       </header>
 
       <section className="py-16">
-        <p className="text-sm font-medium uppercase tracking-[0.18em] text-[var(--accent)]">
-          Content manager
-        </p>
-        <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-          Make something worth sharing.
-        </h2>
-        <p className="mt-4 max-w-xl leading-7 text-[var(--muted)]">
-          Add a note, attach a photo, or share a small text or Markdown file. New posts appear in the public feed right away.
-        </p>
-
-        <div className="mt-10 rounded-3xl border border-[var(--border)] bg-white p-6 shadow-sm sm:p-8" id="add-post">
-          <div className="mb-7">
-            <p className="text-xs font-medium uppercase tracking-[0.16em] text-[var(--muted)]">
-              New post
-            </p>
-            <h3 className="mt-2 text-xl font-semibold">Add to the feed</h3>
-          </div>
+        <div className="admin-panel mt-2 rounded-3xl border p-6 shadow-sm sm:p-8" id="add-post">
           <PostForm />
         </div>
       </section>

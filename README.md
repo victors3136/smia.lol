@@ -31,6 +31,8 @@ src/
       client.ts          Browser Supabase client helper
       server.ts          Server Supabase client helper
   proxy.ts               Refreshes Supabase sessions on admin routes
+public/
+  trees/                 Editable SVG pine silhouettes used by the sky scene
 supabase/
   migrations/            Posts table, RLS, and media bucket migration
 .env.example             Names of required local Supabase and admin settings
@@ -45,7 +47,7 @@ supabase/
 5. In Supabase **Authentication → Users**, create/invite the admin and set the trusted **App Metadata** field `is_admin` to boolean `true`. Do not put this claim in User Metadata; users can edit that themselves. The email must also be listed in `ADMIN_EMAILS`. Sign out and back in after changing App Metadata so the access token gets the updated claim.
 6. Start the development server with `npm run dev`, then open `http://localhost:3000`.
 
-The composer accepts JPEG, PNG, GIF, and WebP images up to 5 MB, plus UTF-8 `.txt` and `.md` files up to 1 MB. Each post can include a title, plain-text note, and one optional attachment. After publishing, admins return to the feed, where a signed-in admin sees a plus shortcut back to the composer and a delete control on each post. The public feed shows the newest 50 published posts.
+The public feed keeps its header controls icon-only, with a persisted day/night toggle and admin-only plus button. Decorative forest silhouettes come from editable SVGs in `public/trees/` and sway with page scroll. Posts appear in a single chronological column with cursor-based “load more” paging. The composer accepts JPEG, PNG, GIF, and WebP images up to 5 MB, plus UTF-8 `.txt` and `.md` files up to 1 MB. Each post can include a title, plain-text note, and one optional attachment. After publishing, admins return to the feed, where they can delete posts.
 
 Useful checks:
 
