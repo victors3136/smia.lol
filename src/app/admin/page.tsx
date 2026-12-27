@@ -1,6 +1,17 @@
+import { redirect } from "next/navigation";
 import Link from "next/link";
+import { signOutAdmin } from "@/app/admin/actions";
+import { isAdminEmail } from "@/lib/admin";
+import { createClient } from "@/lib/supabase/server";
 
-export default function AdminPage() {
+export default async function AdminPage() {
+  const supabase = await createClient();
+  const { data: { user }, error } = await supabase.auth.getUser();
+
+  if (error || !user || !isAdminEmail(user.email)) {
+    redirect("/admin/login");
+  }
+
   return (
     <main className="mx-auto min-h-screen max-w-4xl px-6 py-8 sm:px-10 sm:py-12">
       <header className="flex items-center justify-between border-b border-[var(--border)] pb-5">
@@ -16,6 +27,23 @@ export default function AdminPage() {
       </header>
 
       <section className="py-16">
+        <div className="mb-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--border)] bg-white px-5 py-4">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-[0.14em] text-[var(--muted)]">
+              Signed in as
+            </p>
+            <p className="mt-1 text-sm font-medium">{user.email}</p>
+          </div>
+          <form action={signOutAdmin}>
+            <button
+              className="rounded-full border border-[var(--border)] px-4 py-2 text-sm font-medium transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+              type="submit"
+            >
+              Sign out
+            </button>
+          </form>
+        </div>
+
         <p className="text-sm font-medium uppercase tracking-[0.18em] text-[var(--accent)]">
           Content manager
         </p>
@@ -23,9 +51,8 @@ export default function AdminPage() {
           Create a post
         </h2>
         <p className="mt-4 max-w-xl leading-7 text-[var(--muted)]">
-          This route is the starting point for the private admin area. Sign-in,
-          text editing, and photo uploads will be added after Supabase is
-          configured.
+          Your admin session is active. Text editing and photo uploads can be
+          added here once the database and Storage policies are configured.
         </p>
 
         <div className="mt-10 grid gap-4 sm:grid-cols-2">
@@ -44,8 +71,9 @@ export default function AdminPage() {
         </div>
 
         <p className="mt-8 rounded-xl bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
-          Setup placeholder only: this page is not authenticated yet. Do not use
-          it to manage private content until admin access controls are in place.
+          Admin sign-in is enabled. This dashboard is still a placeholder; do
+          not enable content writes until database RLS and Storage policies are
+          in place.
         </p>
       </section>
     </main>

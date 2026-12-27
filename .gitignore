@@ -13,3 +13,4 @@ coverage/
 
 .github/copilot-instructions.md
 .agents/
+.vercel
