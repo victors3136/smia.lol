@@ -6,9 +6,9 @@ export function PostCard({ post, canDelete = false }: { post: FeedPost; canDelet
   const fileUrl = post.attachment_url;
 
   return (
-    <article className="feed-card overflow-hidden rounded-[1.65rem] border p-5 shadow-[0_24px_70px_var(--shadow)] backdrop-blur-md sm:p-7">
+    <article className="feed-card overflow-hidden rounded-[0.4rem] border p-5 shadow-[0_24px_70px_var(--shadow)] sm:p-7">
       <div className="flex items-start justify-between gap-4">
-        {post.title ? <h3 className="text-xl font-semibold tracking-tight">{post.title}</h3> : <span aria-hidden="true" />}
+        {post.title ? <h3 className="min-w-0 flex-1 text-xl font-semibold tracking-tight [overflow-wrap:anywhere]">{post.title}</h3> : <span aria-hidden="true" />}
         {canDelete && <DeletePostForm postId={post.id} />}
       </div>
 
@@ -21,7 +21,7 @@ export function PostCard({ post, canDelete = false }: { post: FeedPost; canDelet
 
       {post.content && (
         <div className="pt-4">
-          <p className="whitespace-pre-wrap text-[15px] leading-7">
+          <p className="whitespace-pre-wrap text-[15px] leading-7 [overflow-wrap:anywhere]">
             {post.content}
           </p>
         </div>

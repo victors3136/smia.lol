@@ -49,7 +49,7 @@ export async function getPublishedPostsPage(
   })) as FeedPost[];
 }
 
-export async function getPublishedPosts(limit = 50): Promise<FeedPost[]> {
+export async function getPublishedPosts(limit: number): Promise<FeedPost[]> {
   try {
     return await getPublishedPostsPage(limit);
   } catch (error) {

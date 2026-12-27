@@ -1,9 +1,15 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 export function ImageLightbox({ src, alt }: { src: string; alt: string }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+
+  function openLightbox() {
+    setIsOpen(true);
+    dialogRef.current?.showModal();
+  }
 
   function closeOnBackdrop(event: React.MouseEvent<HTMLDialogElement>) {
     if (event.target === event.currentTarget) {
@@ -16,7 +22,7 @@ export function ImageLightbox({ src, alt }: { src: string; alt: string }) {
       <button
         aria-label={`Open full-size image: ${alt}`}
         className="post-image-preview"
-        onClick={() => dialogRef.current?.showModal()}
+        onClick={openLightbox}
         type="button"
       >
         {/* User-uploaded media stays a direct public Storage URL. */}
@@ -47,7 +53,7 @@ export function ImageLightbox({ src, alt }: { src: string; alt: string }) {
           </svg>
         </button>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img alt={alt} className="image-lightbox__image" src={src} />
+        {isOpen && <img alt={alt} className="image-lightbox__image" src={src} />}
       </dialog>
     </>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { AdminFormError, AdminTextField } from "@/app/admin/form-controls";
 import { signInAdmin } from "@/app/admin/actions";
 
 export function LoginForm() {
@@ -8,39 +9,24 @@ export function LoginForm() {
 
   return (
     <form action={formAction} className="mt-8 space-y-5">
-      <div>
-        <label className="mb-2 block text-sm font-medium" htmlFor="admin-username">
-          Username
-        </label>
-        <input
-          autoComplete="username"
-          className="admin-field w-full rounded-xl border px-4 py-3 text-sm outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
-          id="admin-username"
-          name="username"
-          required
-          type="text"
-        />
-      </div>
+      <AdminTextField
+        autoComplete="username"
+        id="admin-username"
+        label="Username"
+        name="username"
+        required
+        type="text"
+      />
+      <AdminTextField
+        autoComplete="current-password"
+        id="admin-password"
+        label="Password"
+        name="password"
+        required
+        type="password"
+      />
 
-      <div>
-        <label className="mb-2 block text-sm font-medium" htmlFor="admin-password">
-          Password
-        </label>
-        <input
-          autoComplete="current-password"
-          className="admin-field w-full rounded-xl border px-4 py-3 text-sm outline-none transition focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/15"
-          id="admin-password"
-          name="password"
-          required
-          type="password"
-        />
-      </div>
-
-      {state.error && (
-        <p aria-live="polite" className="admin-error rounded-xl border px-4 py-3 text-sm leading-5" role="alert">
-          {state.error}
-        </p>
-      )}
+      {state.error && <AdminFormError message={state.error} />}
 
       <button
         className="flat-button admin-primary-button w-full justify-center gap-2 py-3 text-sm font-semibold"

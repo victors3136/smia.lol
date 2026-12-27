@@ -1,39 +1,23 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-
-type SkyMode = "day" | "night";
-const STORAGE_KEY = "posts-sky-mode";
-
-function getSnapshot(): SkyMode {
-  return window.localStorage.getItem(STORAGE_KEY) === "night" ? "night" : "day";
-}
-
-function subscribe(callback: () => void) {
-  window.addEventListener("storage", callback);
-  window.addEventListener("sky-mode-change", callback);
-  return () => {
-    window.removeEventListener("storage", callback);
-    window.removeEventListener("sky-mode-change", callback);
-  };
-}
-
-function applyMode(mode: SkyMode) {
-  document.documentElement.dataset.sky = mode;
-  document.documentElement.style.colorScheme = mode === "night" ? "dark" : "light";
-}
+import {
+  applySkyMode,
+  getDefaultSkyMode,
+  getStoredSkyMode,
+  saveSkyMode,
+  subscribeToSkyMode,
+} from "@/lib/sky-mode";
 
 export function ThemeToggle() {
-  const mode = useSyncExternalStore(subscribe, getSnapshot, (): SkyMode => "day");
+  const mode = useSyncExternalStore(subscribeToSkyMode, getStoredSkyMode, getDefaultSkyMode);
 
   useEffect(() => {
-    applyMode(mode);
+    applySkyMode(mode);
   }, [mode]);
 
   function toggleMode() {
-    const nextMode = mode === "day" ? "night" : "day";
-    window.localStorage.setItem(STORAGE_KEY, nextMode);
-    window.dispatchEvent(new Event("sky-mode-change"));
+    saveSkyMode(mode === "day" ? "night" : "day");
   }
 
   return (

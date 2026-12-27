@@ -2,12 +2,21 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import {
+  MAX_DOCUMENT_UPLOAD_SIZE,
+  MAX_DOCUMENT_UPLOAD_LABEL,
+  MAX_IMAGE_UPLOAD_SIZE,
+  MAX_IMAGE_UPLOAD_LABEL,
+  MAX_POST_CONTENT_LENGTH,
+  MAX_POST_TITLE_LENGTH,
+} from "@/lib/app-constants";
 import { getAdminLoginEmail, hasConfiguredAdmins, isAdminUser } from "@/lib/admin";
 import { createClient } from "@/lib/supabase/server";
 
 const MEDIA_BUCKET = "post-media";
-const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
-const MAX_DOCUMENT_SIZE = 1 * 1024 * 1024;
+const FILE_NAME_MAX_LENGTH = 180;
+const MEDIA_CACHE_MAX_AGE_SECONDS = "31536000";
+const POST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type PostFormState = {
   error: string | null;
@@ -16,6 +25,53 @@ type PostFormState = {
 type ValidatedUpload =
   | { kind: "image" | "document"; extension: string; mimeType: string; fileName: string }
   | { error: string };
+
+type ImageFormat = {
+  extension: string;
+  mimeType: string;
+  matches: (header: Uint8Array) => boolean;
+};
+
+const IMAGE_FORMATS: Record<string, ImageFormat> = {
+  jpg: { extension: "jpg", mimeType: "image/jpeg", matches: (header) => header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff },
+  jpeg: { extension: "jpg", mimeType: "image/jpeg", matches: (header) => header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff },
+  png: { extension: "png", mimeType: "image/png", matches: (header) => header.slice(0, 8).join(",") === "137,80,78,71,13,10,26,10" },
+  gif: { extension: "gif", mimeType: "image/gif", matches: (header) => ["GIF87a", "GIF89a"].includes(new TextDecoder().decode(header.slice(0, 6))) },
+  webp: {
+    extension: "webp",
+    mimeType: "image/webp",
+    matches: (header) => new TextDecoder().decode(header.slice(0, 4)) === "RIFF" &&
+      new TextDecoder().decode(header.slice(8, 12)) === "WEBP",
+  },
+};
+
+const DOCUMENT_EXTENSIONS = new Set(["txt", "md", "markdown"]);
+
+function sanitizeFileName(name: string) {
+  return name.split(/[\\/]/).pop()?.replace(/[\u0000-\u001f\u007f]/g, "").trim() || "upload";
+}
+
+async function validateDocument(file: File, extension: string, fileName: string): Promise<ValidatedUpload> {
+  if (file.size > MAX_DOCUMENT_UPLOAD_SIZE) {
+    return { error: `Text and Markdown files must be ${MAX_DOCUMENT_UPLOAD_LABEL} or smaller.` };
+  }
+
+  try {
+    const contents = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+    if (contents.includes("\u0000")) {
+      return { error: "Text files cannot contain binary data." };
+    }
+  } catch {
+    return { error: "Text and Markdown files must use UTF-8 encoding." };
+  }
+
+  return {
+    kind: "document",
+    extension: extension === "markdown" ? "md" : extension,
+    mimeType: extension === "txt" ? "text/plain" : "text/markdown",
+    fileName,
+  };
+}
 
 async function getAdminClient() {
   const supabase = await createClient();
@@ -30,70 +86,36 @@ async function getAdminClient() {
 
 async function validateUpload(file: File): Promise<ValidatedUpload> {
   if (file.size === 0) {
-    return { error: "The selected file is empty." } as const;
+    return { error: "The selected file is empty." };
   }
 
-  const fileName = file.name.split(/[\\/]/).pop()?.replace(/[\u0000-\u001f\u007f]/g, "").trim() || "upload";
+  const fileName = sanitizeFileName(file.name);
   const extension = fileName.split(".").pop()?.toLowerCase();
-  const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const imageFormat = extension ? IMAGE_FORMATS[extension] : undefined;
 
-  if (extension === "jpg" || extension === "jpeg") {
-    if (file.size > MAX_IMAGE_SIZE) {
-      return { error: "Images must be 5 MB or smaller." } as const;
-    }
-    if (header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff) {
-      return { kind: "image", extension: "jpg", mimeType: "image/jpeg", fileName } as const;
-    }
-  } else if (extension === "png") {
-    if (file.size > MAX_IMAGE_SIZE) {
-      return { error: "Images must be 5 MB or smaller." } as const;
-    }
-    if (header.slice(0, 8).join(",") === "137,80,78,71,13,10,26,10") {
-      return { kind: "image", extension, mimeType: "image/png", fileName } as const;
-    }
-  } else if (extension === "gif") {
-    if (file.size > MAX_IMAGE_SIZE) {
-      return { error: "Images must be 5 MB or smaller." } as const;
-    }
-    const signature = new TextDecoder().decode(header.slice(0, 6));
-    if (signature === "GIF87a" || signature === "GIF89a") {
-      return { kind: "image", extension, mimeType: "image/gif", fileName } as const;
-    }
-  } else if (extension === "webp") {
-    if (file.size > MAX_IMAGE_SIZE) {
-      return { error: "Images must be 5 MB or smaller." } as const;
-    }
-    if (
-      new TextDecoder().decode(header.slice(0, 4)) === "RIFF" &&
-      new TextDecoder().decode(header.slice(8, 12)) === "WEBP"
-    ) {
-      return { kind: "image", extension, mimeType: "image/webp", fileName } as const;
-    }
-  } else if (extension === "txt" || extension === "md" || extension === "markdown") {
-    if (file.size > MAX_DOCUMENT_SIZE) {
-      return { error: "Text and Markdown files must be 1 MB or smaller." } as const;
+  if (imageFormat) {
+    if (file.size > MAX_IMAGE_UPLOAD_SIZE) {
+      return { error: `Images must be ${MAX_IMAGE_UPLOAD_LABEL} or smaller.` };
     }
 
-    try {
-      const contents = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
-      if (contents.includes("\u0000")) {
-        return { error: "Text files cannot contain binary data." } as const;
-      }
-    } catch {
-      return { error: "Text and Markdown files must use UTF-8 encoding." } as const;
+    const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+    if (imageFormat.matches(header)) {
+      return {
+        kind: "image",
+        extension: imageFormat.extension,
+        mimeType: imageFormat.mimeType,
+        fileName,
+      };
     }
 
-    return {
-      kind: "document",
-      extension: extension === "markdown" ? "md" : extension,
-      mimeType: extension === "txt" ? "text/plain" : "text/markdown",
-      fileName,
-    } as const;
-  } else {
-    return { error: "Choose a JPEG, PNG, GIF, or WebP image, or a .txt/.md file." } as const;
+    return { error: "The file contents do not match its filename type." };
   }
 
-  return { error: "The file contents do not match its filename type." } as const;
+  if (extension && DOCUMENT_EXTENSIONS.has(extension)) {
+    return validateDocument(file, extension, fileName);
+  }
+
+  return { error: "Choose a JPEG, PNG, GIF, or WebP image, or a .txt/.md file." };
 }
 
 export async function signInAdmin(
@@ -156,11 +178,11 @@ export async function createPost(
   const title = typeof rawTitle === "string" ? rawTitle.trim() : "";
   const content = typeof rawContent === "string" ? rawContent.trim() : "";
 
-  if (title.length > 160) {
-    return { error: "Titles must be 160 characters or fewer." };
+  if (title.length > MAX_POST_TITLE_LENGTH) {
+    return { error: `Titles must be ${MAX_POST_TITLE_LENGTH} characters or fewer.` };
   }
-  if (content.length > 10000) {
-    return { error: "Notes must be 10,000 characters or fewer." };
+  if (content.length > MAX_POST_CONTENT_LENGTH) {
+    return { error: `Notes must be ${MAX_POST_CONTENT_LENGTH.toLocaleString("en-US")} characters or fewer.` };
   }
 
   const file = rawFile instanceof File && rawFile.size > 0 ? rawFile : null;
@@ -184,7 +206,7 @@ export async function createPost(
       const { error } = await admin.supabase.storage
         .from(MEDIA_BUCKET)
         .upload(uploadedPath, file, {
-          cacheControl: "31536000",
+          cacheControl: MEDIA_CACHE_MAX_AGE_SECONDS,
           contentType: fileInfo.mimeType,
           upsert: false,
         });
@@ -203,7 +225,7 @@ export async function createPost(
     content: content || null,
     file_bucket: MEDIA_BUCKET,
     file_path: uploadedPath,
-    file_name: fileInfo?.fileName?.slice(0, 180) ?? null,
+    file_name: fileInfo?.fileName?.slice(0, FILE_NAME_MAX_LENGTH) ?? null,
     file_kind: fileInfo?.kind ?? null,
   });
 
@@ -230,7 +252,7 @@ export async function deletePost(
 
   const postIdValue = formData.get("postId");
   const postId = typeof postIdValue === "string" ? postIdValue : "";
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(postId)) {
+  if (!POST_ID_PATTERN.test(postId)) {
     return { error: "This post could not be found." };
   }
 

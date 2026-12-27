@@ -3,12 +3,7 @@
 import { useState } from "react";
 import { PostCard } from "@/app/feed/post-card";
 import type { FeedCursor, FeedPost } from "@/lib/posts";
-
-type FeedPage = {
-  posts: FeedPost[];
-  hasMore: boolean;
-  nextCursor: FeedCursor | null;
-};
+import type { FeedPage } from "@/lib/feed-page";
 
 export function PostFeed({
   initialPosts,
@@ -56,7 +51,7 @@ export function PostFeed({
   return (
     <>
       {posts.length > 0 ? (
-        <div className="space-y-7">
+        <div className="space-y-5 sm:space-y-7">
           {posts.map((post) => <PostCard canDelete={isAdmin} key={post.id} post={post} />)}
         </div>
       ) : (
