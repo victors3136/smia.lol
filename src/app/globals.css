@@ -187,27 +187,26 @@ html[data-sky="night"] .sky-stars {
   position: fixed;
   z-index: 1;
   inset: auto 0 0;
-  display: flex;
-  justify-content: space-between;
-  height: min(78vh, 760px);
+  height: 75dvh;
   overflow: hidden;
   pointer-events: none;
-  opacity: 0.78;
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 28%);
+  opacity: 0.84;
 }
 
 .forest {
-  position: relative;
-  width: clamp(84px, 15vw, 220px);
-  height: 100%;
-  overflow: visible;
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 75dvh;
+  overflow: hidden;
 }
 
 .pine-tree {
   position: absolute;
-  bottom: -3%;
-  width: clamp(75px, 10vw, 150px);
-  object-fit: fill;
+  bottom: calc(0px - var(--tree-ground-gap));
+  width: auto;
+  height: var(--tree-image-height);
+  max-width: none;
   image-rendering: pixelated;
   transform-box: fill-box;
   transform-origin: 50% 100%;
@@ -215,41 +214,92 @@ html[data-sky="night"] .sky-stars {
 }
 
 html[data-sky="night"] .pine-tree {
-  filter: brightness(1.48) saturate(0.78);
+  filter: brightness(1.34) saturate(0.82);
 }
 
-.pine-tree--tall {
-  left: -12%;
-  height: 76%;
+.pine-tree--main.pine-tree--large {
+  --tree-image-height: 78.7dvh;
+  --tree-ground-gap: 2.46dvh;
+  --tree-left-art-offset: 24.6dvh;
+  --tree-right-art-offset: 20.9dvh;
 }
 
-.pine-tree--wide {
-  left: 30%;
-  height: 60%;
-  opacity: 0.8;
+.pine-tree--main.pine-tree--medium {
+  --tree-image-height: 57.7dvh;
+  --tree-ground-gap: 1.8dvh;
+  --tree-left-art-offset: 18dvh;
+  --tree-right-art-offset: 15.3dvh;
+}
+
+.pine-tree--main.pine-tree--small {
+  --tree-image-height: 42dvh;
+  --tree-ground-gap: 1.31dvh;
+  --tree-left-art-offset: 13.1dvh;
+  --tree-right-art-offset: 11.1dvh;
+}
+
+.pine-tree--second.pine-tree--large {
+  --tree-image-height: 90.6dvh;
+  --tree-ground-gap: 3.54dvh;
+  --tree-left-art-offset: 40.3dvh;
+  --tree-right-art-offset: 14.2dvh;
+}
+
+.pine-tree--second.pine-tree--medium {
+  --tree-image-height: 66.4dvh;
+  --tree-ground-gap: 2.59dvh;
+  --tree-left-art-offset: 29.6dvh;
+  --tree-right-art-offset: 10.4dvh;
+}
+
+.pine-tree--second.pine-tree--small {
+  --tree-image-height: 48.3dvh;
+  --tree-ground-gap: 1.88dvh;
+  --tree-left-art-offset: 21.5dvh;
+  --tree-right-art-offset: 7.6dvh;
+}
+
+.pine-tree--third.pine-tree--large {
+  --tree-image-height: 165.5dvh;
+  --tree-ground-gap: 7.76dvh;
+  --tree-left-art-offset: 14.2dvh;
+  --tree-right-art-offset: 119dvh;
+}
+
+.pine-tree--third.pine-tree--medium {
+  --tree-image-height: 121.4dvh;
+  --tree-ground-gap: 5.69dvh;
+  --tree-left-art-offset: 10.4dvh;
+  --tree-right-art-offset: 87.3dvh;
+}
+
+.pine-tree--third.pine-tree--small {
+  --tree-image-height: 88.3dvh;
+  --tree-ground-gap: 4.14dvh;
+  --tree-left-art-offset: 7.6dvh;
+  --tree-right-art-offset: 63.5dvh;
+}
+
+.pine-tree--left.pine-tree--slot-a { left: calc(2vw - var(--tree-left-art-offset)); }
+.pine-tree--left.pine-tree--slot-b { left: calc(9vw - var(--tree-left-art-offset)); }
+.pine-tree--left.pine-tree--slot-c { left: calc(16vw - var(--tree-left-art-offset)); }
+.pine-tree--left.pine-tree--slot-d { left: calc(5vw - var(--tree-left-art-offset)); }
+.pine-tree--left.pine-tree--slot-e { left: calc(12vw - var(--tree-left-art-offset)); }
+.pine-tree--left.pine-tree--slot-f { left: calc(22vw - var(--tree-left-art-offset)); }
+
+.pine-tree--right.pine-tree--slot-a { right: calc(2vw - var(--tree-right-art-offset)); }
+.pine-tree--right.pine-tree--slot-b { right: calc(9vw - var(--tree-right-art-offset)); }
+.pine-tree--right.pine-tree--slot-c { right: calc(16vw - var(--tree-right-art-offset)); }
+.pine-tree--right.pine-tree--slot-d { right: calc(5vw - var(--tree-right-art-offset)); }
+.pine-tree--right.pine-tree--slot-e { right: calc(12vw - var(--tree-right-art-offset)); }
+.pine-tree--right.pine-tree--slot-f { right: calc(22vw - var(--tree-right-art-offset)); }
+
+.pine-tree--second {
   animation-delay: -1.3s;
 }
 
-.pine-tree--young {
-  left: 4%;
-  height: 42%;
-  opacity: 0.68;
+.pine-tree--third {
   animation-delay: -2.1s;
-}
-
-.forest--right .pine-tree--tall {
-  right: -12%;
-  left: auto;
-}
-
-.forest--right .pine-tree--wide {
-  right: 30%;
-  left: auto;
-}
-
-.forest--right .pine-tree--young {
-  right: 4%;
-  left: auto;
 }
 
 @keyframes tree-rustle {
@@ -445,6 +495,97 @@ html[data-sky="night"] .sky-sun::after {
   transform: translateY(-2px);
 }
 
+.post-image-preview {
+  position: relative;
+  display: block;
+  width: min(100%, 25rem);
+  height: 11rem;
+  overflow: hidden;
+  margin-top: 1rem;
+  border: 0;
+  border-radius: 0.9rem;
+  background: var(--input-surface);
+  color: var(--accent);
+  cursor: zoom-in;
+}
+
+.post-image-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: auto;
+  transition: filter 140ms ease;
+}
+
+.post-image-preview:hover img {
+  filter: brightness(0.82);
+}
+
+.post-image-preview__hint {
+  position: absolute;
+  right: 0.7rem;
+  bottom: 0.7rem;
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--foreground);
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.post-image-preview__hint svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.post-image-preview:hover .post-image-preview__hint,
+.post-image-preview:focus-visible .post-image-preview__hint {
+  opacity: 1;
+}
+
+.image-lightbox {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  padding: clamp(1rem, 3vw, 2.5rem);
+  overflow: visible;
+  background: transparent;
+  color: var(--foreground);
+}
+
+.image-lightbox::backdrop {
+  background: rgba(5, 11, 19, 0.88);
+  backdrop-filter: blur(8px);
+}
+
+.image-lightbox__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.image-lightbox__close {
+  position: absolute;
+  z-index: 1;
+  top: clamp(1rem, 3vw, 2rem);
+  right: clamp(1rem, 3vw, 2rem);
+  color: #fff;
+}
+
+.image-lightbox__close .icon-button__icon {
+  color: currentColor;
+}
+
 .feed-card__tag {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   color: var(--accent);
@@ -619,31 +760,12 @@ html[data-sky="night"] .sky-sun::after {
 
 @media (max-width: 640px) {
   .forest-frame {
-    height: 53vh;
-    opacity: 0.43;
+    height: 75dvh;
+    opacity: 0.68;
   }
 
-  .forest {
-    width: 86px;
-  }
-
-  .pine-tree {
-    width: 76px;
-  }
-
-  .sky-hero {
-    min-height: 66vh;
-    padding-top: 5rem;
-  }
-
-  .sky-sun {
-    top: 18%;
-  }
-
-  html[data-sky="night"] .sky-sun {
-    left: calc(50% + 5.4rem);
-  }
-
+  .pine-tree--left.pine-tree--slot-f { left: calc(22vw - var(--tree-left-art-offset)); }
+  .pine-tree--right.pine-tree--slot-f { right: calc(22vw - var(--tree-right-art-offset)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
