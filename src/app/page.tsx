@@ -1,9 +1,21 @@
 import Link from "next/link";
 import { PostCard } from "@/app/feed/post-card";
+import { isAdminUser } from "@/lib/admin";
 import { getPublishedPosts } from "@/lib/posts";
+import { createClient } from "@/lib/supabase/server";
+
+async function isSignedInAdmin() {
+  const supabase = await createClient();
+  const { data: { user }, error } = await supabase.auth.getUser();
+
+  return !error && isAdminUser(user);
+}
 
 export default async function PostsPage() {
-  const posts = await getPublishedPosts();
+  const [posts, isAdmin] = await Promise.all([
+    getPublishedPosts(),
+    isSignedInAdmin(),
+  ]);
 
   return (
     <main className="mx-auto min-h-screen max-w-5xl px-6 py-8 sm:px-10 sm:py-12">
@@ -11,12 +23,23 @@ export default async function PostsPage() {
         <Link className="text-sm font-semibold tracking-wide" href="/">
           POSTS
         </Link>
-        <Link
-          className="rounded-full border border-[var(--border)] px-4 py-2 text-sm text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
-          href="/admin"
-        >
-          Admin
-        </Link>
+        {isAdmin ? (
+          <Link
+            aria-label="Add a post"
+            className="flex size-11 items-center justify-center rounded-full bg-[var(--accent)] text-2xl font-light leading-none text-white shadow-sm transition hover:bg-[#244b39] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            href="/admin#add-post"
+            title="Add a post"
+          >
+            <span aria-hidden="true">+</span>
+          </Link>
+        ) : (
+          <Link
+            className="rounded-full border border-[var(--border)] px-4 py-2 text-sm text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+            href="/admin"
+          >
+            Admin
+          </Link>
+        )}
       </header>
 
       <section className="max-w-2xl py-20 sm:py-28">
@@ -40,7 +63,7 @@ export default async function PostsPage() {
         </div>
         {posts.length > 0 ? (
           <div className="mt-6 grid gap-5 md:grid-cols-2">
-            {posts.map((post) => <PostCard key={post.id} post={post} />)}
+            {posts.map((post) => <PostCard canDelete={isAdmin} key={post.id} post={post} />)}
           </div>
         ) : (
           <div className="mt-6 rounded-2xl border border-dashed border-[var(--border)] bg-white/60 px-6 py-12 text-center">

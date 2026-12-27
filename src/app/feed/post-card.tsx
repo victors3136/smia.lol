@@ -1,4 +1,5 @@
 import type { FeedPost } from "@/lib/posts";
+import { DeletePostForm } from "@/app/feed/delete-post-form";
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("en", {
@@ -7,7 +8,7 @@ function formatDate(value: string) {
   }).format(new Date(value));
 }
 
-export function PostCard({ post }: { post: FeedPost }) {
+export function PostCard({ post, canDelete = false }: { post: FeedPost; canDelete?: boolean }) {
   const fileUrl = post.attachment_url;
 
   return (
@@ -28,9 +29,12 @@ export function PostCard({ post }: { post: FeedPost }) {
           <span className="rounded-full bg-[#eaf0eb] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
             {post.file_kind === "image" ? "Photo & note" : post.file_kind === "document" ? "Document & note" : "Note"}
           </span>
-          <time className="text-xs text-[var(--muted)]" dateTime={post.created_at}>
-            {formatDate(post.created_at)}
-          </time>
+          <div className="flex items-center gap-3">
+            <time className="text-xs text-[var(--muted)]" dateTime={post.created_at}>
+              {formatDate(post.created_at)}
+            </time>
+            {canDelete && <DeletePostForm postId={post.id} />}
+          </div>
         </div>
 
         {post.title && <h3 className="mt-5 text-2xl font-semibold tracking-tight">{post.title}</h3>}

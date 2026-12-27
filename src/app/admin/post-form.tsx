@@ -6,7 +6,6 @@ import { createPost } from "@/app/admin/actions";
 export function PostForm() {
   const [state, formAction, isPending] = useActionState(createPost, {
     error: null,
-    success: false,
   });
 
   return (
@@ -61,12 +60,6 @@ export function PostForm() {
           {state.error}
         </p>
       )}
-      {state.success && (
-        <p aria-live="polite" className="rounded-xl bg-[#eaf0eb] px-4 py-3 text-sm leading-5 text-[var(--accent)]" role="status">
-          Post published to the public feed.
-        </p>
-      )}
-
       <button
         className="rounded-xl bg-[var(--accent)] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#244b39] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-65"
         disabled={isPending}

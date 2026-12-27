@@ -16,7 +16,7 @@ The Supabase CLI is linked to the `smiamporium` project. `/admin` accepts a conf
 ```text
 src/
   app/
-    admin/page.tsx       Protected post composer and archive
+    admin/page.tsx       Protected post composer
     admin/actions.ts     Admin-authenticated post and upload actions
     admin/post-form.tsx  Note, image, and text-file form
     admin/login/         Admin sign-in page and form
@@ -45,7 +45,7 @@ supabase/
 5. In Supabase **Authentication → Users**, create/invite the admin and set the trusted **App Metadata** field `is_admin` to boolean `true`. Do not put this claim in User Metadata; users can edit that themselves. The email must also be listed in `ADMIN_EMAILS`. Sign out and back in after changing App Metadata so the access token gets the updated claim.
 6. Start the development server with `npm run dev`, then open `http://localhost:3000`.
 
-The composer accepts JPEG, PNG, GIF, and WebP images up to 5 MB, plus UTF-8 `.txt` and `.md` files up to 1 MB. Each post can include a title, plain-text note, and one optional attachment. The public feed shows the newest 50 published posts.
+The composer accepts JPEG, PNG, GIF, and WebP images up to 5 MB, plus UTF-8 `.txt` and `.md` files up to 1 MB. Each post can include a title, plain-text note, and one optional attachment. After publishing, admins return to the feed, where a signed-in admin sees a plus shortcut back to the composer and a delete control on each post. The public feed shows the newest 50 published posts.
 
 Useful checks:
 

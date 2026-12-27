@@ -11,7 +11,6 @@ const MAX_DOCUMENT_SIZE = 1 * 1024 * 1024;
 
 type PostFormState = {
   error: string | null;
-  success: boolean;
 };
 
 type ValidatedUpload =
@@ -143,12 +142,12 @@ export async function createPost(
   formData: FormData,
 ): Promise<PostFormState> {
   if (!hasConfiguredAdmins()) {
-    return { error: "Admin publishing is not configured on this server yet.", success: false };
+    return { error: "Admin publishing is not configured on this server yet." };
   }
 
   const admin = await getAdminClient();
   if (!admin) {
-    return { error: "Your admin session has expired. Sign in again to publish.", success: false };
+    return { error: "Your admin session has expired. Sign in again to publish." };
   }
 
   const rawTitle = formData.get("title");
@@ -158,15 +157,15 @@ export async function createPost(
   const content = typeof rawContent === "string" ? rawContent.trim() : "";
 
   if (title.length > 160) {
-    return { error: "Titles must be 160 characters or fewer.", success: false };
+    return { error: "Titles must be 160 characters or fewer." };
   }
   if (content.length > 10000) {
-    return { error: "Notes must be 10,000 characters or fewer.", success: false };
+    return { error: "Notes must be 10,000 characters or fewer." };
   }
 
   const file = rawFile instanceof File && rawFile.size > 0 ? rawFile : null;
   if (!content && !file) {
-    return { error: "Add a note or attach a file before publishing.", success: false };
+    return { error: "Add a note or attach a file before publishing." };
   }
 
   let uploadedPath: string | null = null;
@@ -175,7 +174,7 @@ export async function createPost(
   if (file) {
     const validation = await validateUpload(file);
     if ("error" in validation) {
-      return { error: validation.error, success: false };
+      return { error: validation.error };
     }
 
     fileInfo = validation;
@@ -191,10 +190,10 @@ export async function createPost(
         });
 
       if (error) {
-        return { error: "The file could not be uploaded. Check the Storage bucket and policies.", success: false };
+        return { error: "The file could not be uploaded. Check the Storage bucket and policies." };
       }
     } catch {
-      return { error: "The file could not be uploaded. Check the Storage bucket and policies.", success: false };
+      return { error: "The file could not be uploaded. Check the Storage bucket and policies." };
     }
   }
 
@@ -212,12 +211,62 @@ export async function createPost(
     if (uploadedPath) {
       await admin.supabase.storage.from(MEDIA_BUCKET).remove([uploadedPath]);
     }
-    return { error: "The post could not be published. Apply the posts migration and verify the admin database policies.", success: false };
+    return { error: "The post could not be published. Apply the posts migration and verify the admin database policies." };
   }
 
   revalidatePath("/");
   revalidatePath("/admin");
-  return { error: null, success: true };
+  redirect("/");
+}
+
+export async function deletePost(
+  _previousState: { error: string | null },
+  formData: FormData,
+): Promise<{ error: string | null }> {
+  const admin = await getAdminClient();
+  if (!admin) {
+    return { error: "Your admin session has expired. Sign in again to delete posts." };
+  }
+
+  const postIdValue = formData.get("postId");
+  const postId = typeof postIdValue === "string" ? postIdValue : "";
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(postId)) {
+    return { error: "This post could not be found." };
+  }
+
+  const { data: post, error: lookupError } = await admin.supabase
+    .from("posts")
+    .select("id, file_bucket, file_path")
+    .eq("id", postId)
+    .maybeSingle();
+
+  if (lookupError || !post) {
+    return { error: "This post could not be found." };
+  }
+
+  const { error: deleteError, count } = await admin.supabase
+    .from("posts")
+    .delete({ count: "exact" })
+    .eq("id", postId);
+
+  if (deleteError || count !== 1) {
+    return { error: "The post could not be deleted. Please try again." };
+  }
+
+  if (post.file_path && post.file_bucket === MEDIA_BUCKET) {
+    const { error: storageError } = await admin.supabase
+      .storage
+      .from(MEDIA_BUCKET)
+      .remove([post.file_path]);
+
+    if (storageError) {
+      console.error("Post was deleted, but its attachment cleanup failed:", storageError.message);
+    }
+  }
+
+  revalidatePath("/");
+  revalidatePath("/admin");
+  redirect("/");
 }
 
 export async function signOutAdmin() {
