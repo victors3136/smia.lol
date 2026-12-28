@@ -42,9 +42,9 @@ export function DeletePostForm({ postId }: { postId: string }) {
         className="delete-confirmation pixel-border"
         ref={dialogRef}
       >
-        <h2 className="delete-confirmation__title" id={`${dialogId}-title`}>Delete this post?</h2>
+        <h2 className="delete-confirmation__title" id={`${dialogId}-title`}>Are you sure?</h2>
         <p className="delete-confirmation__description" id={`${dialogId}-description`}>
-          This will permanently delete the post and its attachment. This cannot be undone.
+          This will delete the post and its attachment. This cannot be undone.
         </p>
         <div className="delete-confirmation__actions">
           <button

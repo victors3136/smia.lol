@@ -52,7 +52,6 @@ export function PostForm() {
         label="Title"
         maxLength={MAX_POST_TITLE_LENGTH}
         name="title"
-        placeholder="A short title"
         type="text"
       />
 
@@ -67,7 +66,7 @@ export function PostForm() {
         />
       </AdminField>
 
-      <AdminField id="post-file" label="Attach a file">
+      <AdminField id="post-file" label="File">
         <input
           accept="image/jpeg,.jpg,.jpeg,image/png,image/webp,image/gif,text/plain,text/markdown,.txt,.md"
           className="admin-field admin-file-input block w-full cursor-pointer border-0 bg-transparent text-sm file:mr-4 file:border-0 file:px-4 file:py-3 file:font-medium"
