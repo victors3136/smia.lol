@@ -1,10 +1,14 @@
 import "server-only";
 
-function configuredAdminEmails() {
-  return (process.env.ADMIN_EMAILS ?? "")
+function parseList(value = "") {
+  return value
     .split(",")
-    .map((email) => email.trim().toLowerCase())
+    .map((item) => item.trim().toLowerCase())
     .filter(Boolean);
+}
+
+function configuredAdminEmails() {
+  return parseList(process.env.ADMIN_EMAILS);
 }
 
 export function hasConfiguredAdmins() {
@@ -12,16 +16,11 @@ export function hasConfiguredAdmins() {
 }
 
 export function getAdminLoginEmail(username: string) {
-  const configuredUsernames = (process.env.ADMIN_USERNAME ?? "")
-    .split(",")
-    .map((configuredUsername) => configuredUsername.trim().toLowerCase())
-    .filter(Boolean);
   const configuredEmail = process.env.ADMIN_LOGIN_EMAIL?.trim();
 
   if (
-    configuredUsernames.length === 0 ||
     !configuredEmail ||
-    !configuredUsernames.includes(username.trim().toLowerCase()) ||
+    !parseList(process.env.ADMIN_USERNAME).includes(username.trim().toLowerCase()) ||
     !isAdminEmail(configuredEmail)
   ) {
     return null;
@@ -30,7 +29,7 @@ export function getAdminLoginEmail(username: string) {
   return configuredEmail;
 }
 
-export function isAdminEmail(email: string | null | undefined) {
+function isAdminEmail(email: string | null | undefined) {
   if (!email) {
     return false;
   }

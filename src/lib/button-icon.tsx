@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+
 export type ButtonIconName =
   | "arrow-down"
   | "arrow-right"
@@ -21,5 +23,7 @@ export function ButtonIcon({
   name: ButtonIconName;
   className?: string;
 }) {
-  return <span aria-hidden="true" className={`button-svg button-svg--${name}${className ? ` ${className}` : ""}`} />;
+  const style = { "--button-icon": `url("/icons/${name}.svg")` } as CSSProperties;
+
+  return <span aria-hidden="true" className={`button-svg${className ? ` ${className}` : ""}`} style={style} />;
 }

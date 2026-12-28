@@ -2,29 +2,17 @@
 
 import { useState } from "react";
 import { PostCard } from "@/app/feed/post-card";
-import type { FeedCursor, FeedPost } from "@/lib/posts";
-import type { FeedPage } from "@/lib/feed-page";
+import type { FeedPage } from "@/lib/posts";
 import { ButtonIcon } from "@/lib/button-icon";
 
-export function PostFeed({
-  initialPosts,
-  initialHasMore,
-  initialNextCursor,
-  isAdmin,
-}: {
-  initialPosts: FeedPost[];
-  initialHasMore: boolean;
-  initialNextCursor: FeedCursor | null;
-  isAdmin: boolean;
-}) {
-  const [posts, setPosts] = useState(initialPosts);
-  const [cursor, setCursor] = useState(initialNextCursor);
-  const [hasMore, setHasMore] = useState(initialHasMore);
+export function PostFeed({ initialPage, isAdmin }: { initialPage: FeedPage; isAdmin: boolean }) {
+  const [posts, setPosts] = useState(initialPage.posts);
+  const [cursor, setCursor] = useState(initialPage.nextCursor);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function loadMore() {
-    if (!cursor || isLoading || !hasMore) return;
+    if (!cursor || isLoading) return;
 
     setIsLoading(true);
     setError(null);
@@ -40,7 +28,6 @@ export function PostFeed({
 
       setPosts((current) => [...current, ...page.posts]);
       setCursor(page.nextCursor);
-      setHasMore(page.hasMore);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "The feed could not be loaded. Please try again.");
     } finally {
@@ -60,7 +47,7 @@ export function PostFeed({
 
       {error && <p aria-live="polite" className="text-center text-sm text-[var(--danger)]" role="alert">{error}</p>}
 
-      {hasMore && (
+      {cursor && (
         <div className="flex justify-center pt-2">
           <button
             aria-label={isLoading ? "Loading more posts" : "Load more posts"}

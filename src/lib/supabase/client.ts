@@ -1,12 +1,8 @@
 import { createBrowserClient } from "@supabase/ssr";
+import { requireSupabaseConfig } from "@/lib/supabase/config";
 
 export function createClient() {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabasePublishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  const { url, publishableKey } = requireSupabaseConfig();
 
-  if (!supabaseUrl || !supabasePublishableKey) {
-    throw new Error("Add the Supabase URL and publishable key to .env.local.");
-  }
-
-  return createBrowserClient(supabaseUrl, supabasePublishableKey);
+  return createBrowserClient(url, publishableKey);
 }

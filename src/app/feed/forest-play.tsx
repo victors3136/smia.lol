@@ -10,13 +10,14 @@ import {
   useRef,
   useState,
 } from "react";
+import { ForestPlayContext, type PlayPhase, useForestPlay } from "@/app/feed/forest-play-context";
 import {
-  ForestPlayContext,
-  initialPlayState,
+  collectVisibleMotionTargets,
+  type MotionTarget,
   type Point,
-  useForestPlay,
-} from "@/app/feed/forest-play-context";
-import { collectVisibleMotionTargets, rustleTargetsAlongPath, type MotionTarget } from "@/app/feed/forest-motion";
+  rustleTargetsAlongPath,
+} from "@/app/feed/forest-motion";
+import { isActivationKey } from "@/lib/keyboard";
 
 const COOLDOWN_DURATION_MS = 2_800;
 const BASKET_IMAGE_SIZE = 64;
@@ -67,6 +68,12 @@ function isWithinBasketHitbox(x: number, y: number, width: number, height: numbe
     vertical >= BASKET_DRAG_HITBOX.top && vertical < BASKET_DRAG_HITBOX.bottom;
 }
 
+function moveSprite(image: HTMLImageElement | null, point: Point) {
+  if (!image) return;
+  image.style.left = `${point.x}px`;
+  image.style.top = `${point.y}px`;
+}
+
 function getBasketKeyboardStart(rect: DOMRect): Point {
   return {
     x: rect.left + rect.width * BASKET_KEYBOARD_START.x,
@@ -75,18 +82,18 @@ function getBasketKeyboardStart(rect: DOMRect): Point {
 }
 
 export function ForestPlayProvider({ children }: { children: ReactNode }) {
-  const [play, setPlay] = useState(initialPlayState);
+  const [phase, setPhase] = useState<PlayPhase>("idle");
   const cooldownTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const startDrag = useCallback(() => {
     if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
-    setPlay({ phase: "dragging" });
+    setPhase("dragging");
   }, []);
 
   const finishDrag = useCallback(() => {
-    setPlay((current) => current.phase === "dragging" ? { phase: "cooldown" } : current);
+    setPhase((current) => current === "dragging" ? "cooldown" : current);
     cooldownTimer.current = setTimeout(() => {
-      setPlay(initialPlayState);
+      setPhase("idle");
       cooldownTimer.current = null;
     }, COOLDOWN_DURATION_MS);
   }, []);
@@ -95,7 +102,7 @@ export function ForestPlayProvider({ children }: { children: ReactNode }) {
     if (cooldownTimer.current) clearTimeout(cooldownTimer.current);
   }, []);
 
-  const value = useMemo(() => ({ ...play, startDrag, finishDrag }), [play, startDrag, finishDrag]);
+  const value = useMemo(() => ({ phase, startDrag, finishDrag }), [phase, startDrag, finishDrag]);
 
   return <ForestPlayContext.Provider value={value}>{children}</ForestPlayContext.Provider>;
 }
@@ -106,45 +113,37 @@ export function SprotToy() {
   const fishImageRef = useRef<HTMLImageElement>(null);
   const catImageRef = useRef<HTMLImageElement>(null);
   const fishPosition = useRef<Point | null>(null);
-  const catPosition = useRef<Point | null>(null);
-  const previousPoint = useRef<Point | null>(null);
   const forestTargets = useRef<MotionTarget[]>([]);
   const direction = useRef<Point>({ x: -1, y: 0 });
   const activePointer = useRef<number | null>(null);
 
-  function moveSprite(image: HTMLImageElement | null, point: Point) {
-    if (!image) return;
-    image.style.left = `${point.x}px`;
-    image.style.top = `${point.y}px`;
-  }
-
   function startAt(point: Point, pointerId: number) {
     activePointer.current = pointerId;
-    previousPoint.current = point;
     direction.current = { x: -1, y: 0 };
     forestTargets.current = collectVisibleMotionTargets(FOREST_MOTION_SELECTOR);
     fishPosition.current = point;
-    catPosition.current = getChasePoint(point, direction.current);
-    rustleTargetsAlongPath(point, point, forestTargets.current, FISH_FOREST_RUSTLE);
-    moveSprite(fishImageRef.current, point);
-    moveSprite(catImageRef.current, catPosition.current);
+    updateAt(point);
     startDrag();
   }
 
   function updateAt(point: Point) {
-    const previous = previousPoint.current;
-    rustleTargetsAlongPath(previous ?? point, point, forestTargets.current, FISH_FOREST_RUSTLE);
-    if (previous) {
-      const dx = point.x - previous.x;
-      const dy = point.y - previous.y;
-      const magnitude = Math.hypot(dx, dy);
-      if (magnitude > MIN_POINTER_DELTA) direction.current = { x: dx / magnitude, y: dy / magnitude };
-    }
-    previousPoint.current = point;
+    const previous = fishPosition.current ?? point;
+    const dx = point.x - previous.x;
+    const dy = point.y - previous.y;
+    const magnitude = Math.hypot(dx, dy);
+    if (magnitude > MIN_POINTER_DELTA) direction.current = { x: dx / magnitude, y: dy / magnitude };
+
+    rustleTargetsAlongPath(previous, point, forestTargets.current, FISH_FOREST_RUSTLE);
     fishPosition.current = point;
-    catPosition.current = getChasePoint(point, direction.current);
     moveSprite(fishImageRef.current, point);
-    moveSprite(catImageRef.current, catPosition.current);
+    moveSprite(catImageRef.current, getChasePoint(point, direction.current));
+  }
+
+  function endDrag() {
+    activePointer.current = null;
+    fishPosition.current = null;
+    forestTargets.current = [];
+    finishDrag();
   }
 
   function handlePointerDown(event: PointerEvent<HTMLButtonElement>) {
@@ -165,22 +164,16 @@ export function SprotToy() {
   function handlePointerUp(event: PointerEvent<HTMLButtonElement>) {
     if (activePointer.current !== event.pointerId) return;
     updateAt({ x: event.clientX, y: event.clientY });
-    activePointer.current = null;
-    previousPoint.current = null;
-    forestTargets.current = [];
-    finishDrag();
+    endDrag();
   }
 
   function handlePointerCancel(event: PointerEvent<HTMLButtonElement>) {
     if (activePointer.current !== event.pointerId) return;
-    activePointer.current = null;
-    previousPoint.current = null;
-    forestTargets.current = [];
-    finishDrag();
+    endDrag();
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
-    if (event.key === " " || event.key === "Enter") {
+    if (isActivationKey(event.key)) {
       event.preventDefault();
       if (event.repeat) return;
       if (phase === "idle") {
@@ -189,8 +182,7 @@ export function SprotToy() {
           startAt(getBasketKeyboardStart(rect), KEYBOARD_POINTER_ID);
         }
       } else if (phase === "dragging") {
-        activePointer.current = null;
-        finishDrag();
+        endDrag();
       }
       return;
     }
@@ -208,10 +200,9 @@ export function SprotToy() {
   }
 
   function handleKeyUp(event: React.KeyboardEvent<HTMLButtonElement>) {
-    if ((event.key === " " || event.key === "Enter") && phase === "dragging" && activePointer.current === KEYBOARD_POINTER_ID) {
+    if (isActivationKey(event.key) && phase === "dragging" && activePointer.current === KEYBOARD_POINTER_ID) {
       event.preventDefault();
-      activePointer.current = null;
-      finishDrag();
+      endDrag();
     }
   }
 

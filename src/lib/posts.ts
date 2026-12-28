@@ -1,3 +1,4 @@
+import { POST_PAGE_SIZE, type UploadKind } from "@/lib/app-constants";
 import { createClient } from "@/lib/supabase/server";
 
 export type FeedPost = {
@@ -7,20 +8,23 @@ export type FeedPost = {
   file_bucket: string;
   file_path: string | null;
   file_name: string | null;
-  file_kind: "image" | "document" | null;
+  file_kind: UploadKind | null;
   created_at: string;
   attachment_url: string | null;
 };
 
-export type FeedCursor = {
+type FeedCursor = {
   createdAt: string;
   id: string;
 };
 
-export async function getPublishedPostsPage(
-  limit: number,
-  cursor?: FeedCursor,
-): Promise<FeedPost[]> {
+export type FeedPage = {
+  posts: FeedPost[];
+  hasMore: boolean;
+  nextCursor: FeedCursor | null;
+};
+
+async function getPublishedPosts(limit: number, cursor?: FeedCursor): Promise<FeedPost[]> {
   const supabase = await createClient();
   let query = supabase
     .from("posts")
@@ -49,11 +53,25 @@ export async function getPublishedPostsPage(
   })) as FeedPost[];
 }
 
-export async function getPublishedPosts(limit: number): Promise<FeedPost[]> {
+export async function getFeedPage(cursor?: FeedCursor): Promise<FeedPage> {
+  // One extra row reveals whether another page exists.
+  const fetchedPosts = await getPublishedPosts(POST_PAGE_SIZE + 1, cursor);
+  const hasMore = fetchedPosts.length > POST_PAGE_SIZE;
+  const posts = fetchedPosts.slice(0, POST_PAGE_SIZE);
+  const lastPost = posts.at(-1);
+
+  return {
+    posts,
+    hasMore,
+    nextCursor: hasMore && lastPost ? { createdAt: lastPost.created_at, id: lastPost.id } : null,
+  };
+}
+
+export async function getInitialFeedPage(): Promise<FeedPage> {
   try {
-    return await getPublishedPostsPage(limit);
+    return await getFeedPage();
   } catch (error) {
     console.error(error);
-    return [];
+    return { posts: [], hasMore: false, nextCursor: null };
   }
 }

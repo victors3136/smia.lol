@@ -1,4 +1,4 @@
-export type MotionPoint = { x: number; y: number };
+export type Point = { x: number; y: number };
 export type MotionTarget = { element: HTMLElement; bounds: DOMRect };
 
 type RustleOptions = {
@@ -14,7 +14,7 @@ export function collectVisibleMotionTargets(selector: string): MotionTarget[] {
     .filter(({ bounds }) => bounds.width > 0 && bounds.height > 0);
 }
 
-function segmentIntersectsRect(from: MotionPoint, to: MotionPoint, bounds: DOMRect, padding: number) {
+function segmentIntersectsRect(from: Point, to: Point, bounds: DOMRect, padding: number) {
   const left = bounds.left - padding;
   const right = bounds.right + padding;
   const top = bounds.top - padding;
@@ -45,8 +45,8 @@ function segmentIntersectsRect(from: MotionPoint, to: MotionPoint, bounds: DOMRe
 }
 
 export function rustleTargetsAlongPath(
-  from: MotionPoint,
-  to: MotionPoint,
+  from: Point,
+  to: Point,
   targets: MotionTarget[],
   { padding, duration, angle }: RustleOptions,
 ) {

@@ -1,17 +1,12 @@
 import { redirect } from "next/navigation";
-import { signOutAdmin } from "@/app/admin/actions";
 import { PostForm } from "@/app/admin/post-form";
+import { SignOutButton } from "@/app/admin/sign-out-button";
 import { SkyLayout } from "@/app/feed/sky-layout";
 import { ThemeToggle } from "@/app/feed/theme-toggle";
-import { isAdminUser } from "@/lib/admin";
-import { createClient } from "@/lib/supabase/server";
-import { ButtonIcon } from "@/lib/button-icon";
+import { getAdminSession } from "@/lib/admin-session";
 
 export default async function AdminPage() {
-  const supabase = await createClient();
-  const { data: { user }, error } = await supabase.auth.getUser();
-
-  if (error || !user || !isAdminUser(user)) {
+  if (!(await getAdminSession())) {
     redirect("/admin/login");
   }
 
@@ -21,11 +16,7 @@ export default async function AdminPage() {
       headerActions={(
         <>
           <ThemeToggle />
-          <form action={signOutAdmin}>
-            <button aria-label="Sign out" className="icon-button" title="Sign out" type="submit">
-              <ButtonIcon className="icon-button__icon" name="sign-out" />
-            </button>
-          </form>
+          <SignOutButton />
         </>
       )}
       headerClassName="gap-3"

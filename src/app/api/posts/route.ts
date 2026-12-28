@@ -1,9 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { POST_PAGE_SIZE } from "@/lib/app-constants";
-import { createFeedPage } from "@/lib/feed-page";
-import { getPublishedPostsPage } from "@/lib/posts";
+import { getFeedPage } from "@/lib/posts";
+import { UUID_PATTERN } from "@/lib/uuid";
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 
 export const dynamic = "force-dynamic";
@@ -20,8 +18,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const fetched = await getPublishedPostsPage(POST_PAGE_SIZE + 1, createdAt && id ? { createdAt, id } : undefined);
-    const page = createFeedPage(fetched);
+    const page = await getFeedPage(createdAt && id ? { createdAt, id } : undefined);
 
     return NextResponse.json(
       page,

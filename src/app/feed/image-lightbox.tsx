@@ -1,21 +1,16 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { ButtonIcon } from "@/lib/button-icon";
+import { useDialog } from "@/lib/use-dialog";
 
 export function ImageLightbox({ src, alt }: { src: string; alt: string }) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const [isOpen, setIsOpen] = useState(false);
+  const { dialogRef, openDialog, closeDialog, closeOnBackdrop } = useDialog();
+  const [hasOpened, setHasOpened] = useState(false);
 
   function openLightbox() {
-    setIsOpen(true);
-    dialogRef.current?.showModal();
-  }
-
-  function closeOnBackdrop(event: React.MouseEvent<HTMLDialogElement>) {
-    if (event.target === event.currentTarget) {
-      dialogRef.current?.close();
-    }
+    setHasOpened(true);
+    openDialog();
   }
 
   return (
@@ -44,13 +39,13 @@ export function ImageLightbox({ src, alt }: { src: string; alt: string }) {
           aria-label="Close full-size image"
           autoFocus
           className="icon-button image-lightbox__close"
-          onClick={() => dialogRef.current?.close()}
+          onClick={closeDialog}
           type="button"
         >
           <ButtonIcon className="icon-button__icon" name="close" />
         </button>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {isOpen && <img alt={alt} className="image-lightbox__image" src={src} />}
+        {hasOpened && <img alt={alt} className="image-lightbox__image" src={src} />}
       </dialog>
     </>
   );

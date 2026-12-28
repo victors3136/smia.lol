@@ -6,29 +6,28 @@ import {
   MAX_POST_CONTENT_LENGTH,
   MAX_POST_TITLE_LENGTH,
   POST_MEDIA_BUCKET,
-  UPLOAD_LIMITS,
 } from "@/lib/app-constants";
+import type { ActionState } from "@/lib/action-state";
 import { getAdminLoginEmail, hasConfiguredAdmins, isAdminUser } from "@/lib/admin";
-import { getUploadInfo, sanitizeUploadFileName } from "@/lib/upload-validation";
+import { getAdminSession, type AdminSession } from "@/lib/admin-session";
+import { getSizeLimitError, getUploadInfo, sanitizeUploadFileName, type UploadInfo } from "@/lib/upload-validation";
 import { createClient } from "@/lib/supabase/server";
+import { UUID_PATTERN, UUID_SOURCE } from "@/lib/uuid";
 
 const FILE_NAME_MAX_LENGTH = 180;
-const POST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const STORAGE_OBJECT_PATH_PATTERN = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(jpg|png|gif|webp|txt|md)$/i;
+const STORAGE_OBJECT_PATH_PATTERN = new RegExp(`^(${UUID_SOURCE})/${UUID_SOURCE}\\.(jpg|png|gif|webp|txt|md)$`, "i");
 
-type PostFormState = {
-  error: string | null;
-};
+type Attachment = { path: string; fileName: string; info: UploadInfo };
 
-async function getAdminClient() {
-  const supabase = await createClient();
-  const { data: { user }, error } = await supabase.auth.getUser();
+function getText(formData: FormData, name: string) {
+  const value = formData.get(name);
+  return typeof value === "string" ? value : null;
+}
 
-  if (error || !user || !isAdminUser(user)) {
-    return null;
-  }
-
-  return { supabase, user };
+function refreshAndShowFeed(): never {
+  revalidatePath("/");
+  revalidatePath("/admin");
+  redirect("/");
 }
 
 export async function preparePostUpload(fileNameValue: string, fileSize: number) {
@@ -36,7 +35,7 @@ export async function preparePostUpload(fileNameValue: string, fileSize: number)
     return { error: "Admin upload is not configured on this server yet." };
   }
 
-  const admin = await getAdminClient();
+  const admin = await getAdminSession();
   if (!admin) {
     return { error: "Your admin session has expired. Sign in again to upload." };
   }
@@ -47,9 +46,11 @@ export async function preparePostUpload(fileNameValue: string, fileSize: number)
     return { error: "Choose a JPEG, PNG, GIF, WebP, .txt, or .md file." };
   }
 
-  const limit = UPLOAD_LIMITS[uploadInfo.kind];
-  if (!Number.isSafeInteger(fileSize) || fileSize <= 0 || fileSize > limit.bytes) {
-    return { error: `${limit.fileLabel} must be ${limit.sizeLabel} or smaller.` };
+  // Callers can bypass the form, so a malformed size is treated as over the limit.
+  const isValidSize = Number.isSafeInteger(fileSize) && fileSize > 0;
+  const sizeError = getSizeLimitError(uploadInfo.kind, isValidSize ? fileSize : Infinity);
+  if (sizeError) {
+    return { error: sizeError };
   }
 
   return {
@@ -61,16 +62,27 @@ export async function preparePostUpload(fileNameValue: string, fileSize: number)
   };
 }
 
-async function verifyUploadedFile(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  path: string,
-  fileName: string,
-) {
-  const uploadInfo = getUploadInfo(fileName);
-  if (!uploadInfo) return "The uploaded file type is not supported.";
+function readAttachment(formData: FormData, userId: string): Attachment | { error: string } | null {
+  const path = getText(formData, "filePath");
+  const rawFileName = getText(formData, "fileName");
+  const fileKind = getText(formData, "fileKind");
 
-  const limit = UPLOAD_LIMITS[uploadInfo.kind];
+  if (path === null && rawFileName === null && fileKind === null) return null;
+  if (path === null || rawFileName === null || fileKind === null) {
+    return { error: "The attachment details are incomplete. Select the file again and retry." };
+  }
 
+  const fileName = sanitizeUploadFileName(rawFileName);
+  const info = getUploadInfo(fileName);
+  const [, ownerId, extension] = STORAGE_OBJECT_PATH_PATTERN.exec(path) ?? [];
+  if (!info || ownerId !== userId || info.kind !== fileKind || extension.toLowerCase() !== info.extension) {
+    return { error: "The attachment details are invalid. Select the file again and retry." };
+  }
+
+  return { path, fileName, info };
+}
+
+async function verifyUploadedFile(supabase: AdminSession["supabase"], { path, info }: Attachment) {
   try {
     const publicUrl = supabase.storage.from(POST_MEDIA_BUCKET).getPublicUrl(path).data.publicUrl;
     const response = await fetch(publicUrl, { method: "HEAD", cache: "no-store" });
@@ -80,10 +92,11 @@ async function verifyUploadedFile(
     if (!Number.isSafeInteger(size) || size <= 0) {
       return "The upload completed, but its size could not be verified. Please retry.";
     }
-    if (size > limit.bytes) return `This file is too large. ${limit.fileLabel} must be ${limit.sizeLabel} or smaller.`;
+    const sizeError = getSizeLimitError(info.kind, size);
+    if (sizeError) return `This file is too large. ${sizeError}`;
 
     const contentType = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
-    if (contentType !== uploadInfo.mimeType) {
+    if (contentType !== info.mimeType) {
       return "The uploaded file type does not match its filename.";
     }
   } catch {
@@ -93,7 +106,7 @@ async function verifyUploadedFile(
   return null;
 }
 
-async function removeUploadedFile(supabase: Awaited<ReturnType<typeof createClient>>, path: string) {
+async function removeUploadedFile(supabase: AdminSession["supabase"], path: string) {
   try {
     await supabase.storage.from(POST_MEDIA_BUCKET).remove([path]);
   } catch {
@@ -101,18 +114,13 @@ async function removeUploadedFile(supabase: Awaited<ReturnType<typeof createClie
   }
 }
 
-export async function signInAdmin(
-  _previousState: { error: string | null },
-  formData: FormData,
-): Promise<{ error: string | null }> {
+export async function signInAdmin(_previousState: ActionState, formData: FormData): Promise<ActionState> {
   if (!hasConfiguredAdmins()) {
     return { error: "Admin sign-in is not configured on this server yet." };
   }
 
-  const usernameValue = formData.get("username");
-  const passwordValue = formData.get("password");
-  const username = typeof usernameValue === "string" ? usernameValue.trim() : "";
-  const password = typeof passwordValue === "string" ? passwordValue : "";
+  const username = getText(formData, "username")?.trim();
+  const password = getText(formData, "password");
 
   if (!username || !password) {
     return { error: "Enter your username and password." };
@@ -142,26 +150,18 @@ export async function signInAdmin(
   redirect("/admin");
 }
 
-export async function createPost(
-  _previousState: PostFormState,
-  formData: FormData,
-): Promise<PostFormState> {
+export async function createPost(_previousState: ActionState, formData: FormData): Promise<ActionState> {
   if (!hasConfiguredAdmins()) {
     return { error: "Admin publishing is not configured on this server yet." };
   }
 
-  const admin = await getAdminClient();
+  const admin = await getAdminSession();
   if (!admin) {
     return { error: "Your admin session has expired. Sign in again to publish." };
   }
 
-  const rawTitle = formData.get("title");
-  const rawContent = formData.get("content");
-  const rawFilePath = formData.get("filePath");
-  const rawFileName = formData.get("fileName");
-  const rawFileKind = formData.get("fileKind");
-  const title = typeof rawTitle === "string" ? rawTitle.trim() : "";
-  const content = typeof rawContent === "string" ? rawContent.trim() : "";
+  const title = getText(formData, "title")?.trim() ?? "";
+  const content = getText(formData, "content")?.trim() ?? "";
 
   if (title.length > MAX_POST_TITLE_LENGTH) {
     return { error: `Titles must be ${MAX_POST_TITLE_LENGTH} characters or fewer.` };
@@ -170,33 +170,17 @@ export async function createPost(
     return { error: `Notes must be ${MAX_POST_CONTENT_LENGTH.toLocaleString("en-US")} characters or fewer.` };
   }
 
-  const hasAttachment = typeof rawFilePath === "string" || typeof rawFileName === "string" || typeof rawFileKind === "string";
-  if (!content && !hasAttachment) {
+  const attachment = readAttachment(formData, admin.user.id);
+  if (!content && !attachment) {
     return { error: "Add a note or attach a file before publishing." };
   }
 
-  let uploadedPath: string | null = null;
-  let fileInfo: { kind: "image" | "document"; fileName: string } | null = null;
+  if (attachment) {
+    if ("error" in attachment) return attachment;
 
-  if (hasAttachment) {
-    if (typeof rawFilePath !== "string" || typeof rawFileName !== "string" || typeof rawFileKind !== "string") {
-      return { error: "The attachment details are incomplete. Select the file again and retry." };
-    }
-
-    const fileName = sanitizeUploadFileName(rawFileName);
-    const uploadInfo = getUploadInfo(fileName);
-    const pathMatch = STORAGE_OBJECT_PATH_PATTERN.exec(rawFilePath);
-    if (!pathMatch || pathMatch[1] !== admin.user.id || !uploadInfo || uploadInfo.kind !== rawFileKind ||
-      rawFilePath.split(".").pop()?.toLowerCase() !== uploadInfo.extension) {
-      return { error: "The attachment details are invalid. Select the file again and retry." };
-    }
-
-    uploadedPath = rawFilePath;
-    fileInfo = { kind: uploadInfo.kind, fileName };
-
-    const verificationError = await verifyUploadedFile(admin.supabase, uploadedPath, fileName);
+    const verificationError = await verifyUploadedFile(admin.supabase, attachment);
     if (verificationError) {
-      await removeUploadedFile(admin.supabase, uploadedPath);
+      await removeUploadedFile(admin.supabase, attachment.path);
       return { error: verificationError };
     }
   }
@@ -206,35 +190,29 @@ export async function createPost(
     title: title || null,
     content: content || null,
     file_bucket: POST_MEDIA_BUCKET,
-    file_path: uploadedPath,
-    file_name: fileInfo?.fileName.slice(0, FILE_NAME_MAX_LENGTH) ?? null,
-    file_kind: fileInfo?.kind ?? null,
+    file_path: attachment?.path ?? null,
+    file_name: attachment?.fileName.slice(0, FILE_NAME_MAX_LENGTH) ?? null,
+    file_kind: attachment?.info.kind ?? null,
   });
 
   if (insertError) {
-    if (uploadedPath) {
-      await removeUploadedFile(admin.supabase, uploadedPath);
+    if (attachment) {
+      await removeUploadedFile(admin.supabase, attachment.path);
     }
     return { error: "The post could not be published. Apply the posts migration and verify the admin database policies." };
   }
 
-  revalidatePath("/");
-  revalidatePath("/admin");
-  redirect("/");
+  refreshAndShowFeed();
 }
 
-export async function deletePost(
-  _previousState: { error: string | null },
-  formData: FormData,
-): Promise<{ error: string | null }> {
-  const admin = await getAdminClient();
+export async function deletePost(_previousState: ActionState, formData: FormData): Promise<ActionState> {
+  const admin = await getAdminSession();
   if (!admin) {
     return { error: "Your admin session has expired. Sign in again to delete posts." };
   }
 
-  const postIdValue = formData.get("postId");
-  const postId = typeof postIdValue === "string" ? postIdValue : "";
-  if (!POST_ID_PATTERN.test(postId)) {
+  const postId = getText(formData, "postId") ?? "";
+  if (!UUID_PATTERN.test(postId)) {
     return { error: "This post could not be found." };
   }
 
@@ -268,9 +246,7 @@ export async function deletePost(
     }
   }
 
-  revalidatePath("/");
-  revalidatePath("/admin");
-  redirect("/");
+  refreshAndShowFeed();
 }
 
 export async function signOutAdmin() {

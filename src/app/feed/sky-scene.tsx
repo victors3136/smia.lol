@@ -2,8 +2,9 @@ import Image from "next/image";
 import { ForestCat } from "@/app/feed/forest-cat";
 import { ForestPlayProvider, SprotToy } from "@/app/feed/forest-play";
 
-type TreeVariant = "main" | "second" | "third";
-type TreeScale = "large" | "medium" | "small";
+type TreeArt =
+  | { variant: "main"; scale: "large" | "medium" }
+  | { variant: "second" | "third"; scale: "medium" | "small" };
 type TreeSide = "left" | "right";
 type TreeSlot = "a" | "b" | "c" | "d" | "e" | "f";
 type BushScale = "large" | "medium" | "small";
@@ -16,7 +17,7 @@ const TREE_LAYOUT = [
   { slot: "d", variant: "main", scale: "medium" },
   { slot: "e", variant: "second", scale: "small" },
   { slot: "f", variant: "third", scale: "medium" },
-] satisfies Array<{ slot: TreeSlot; variant: TreeVariant; scale: TreeScale }>;
+] satisfies Array<TreeArt & { slot: TreeSlot }>;
 
 const BUSH_LAYOUT = [
   { slot: "a", scale: "medium" },
@@ -39,12 +40,7 @@ function PineTree({
   scale,
   side,
   slot,
-}: {
-  variant: TreeVariant;
-  scale: TreeScale;
-  side: TreeSide;
-  slot: TreeSlot;
-}) {
+}: TreeArt & { side: TreeSide; slot: TreeSlot }) {
   return (
     <Image
       alt=""

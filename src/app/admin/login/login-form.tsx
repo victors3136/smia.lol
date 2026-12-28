@@ -3,10 +3,11 @@
 import { useActionState } from "react";
 import { AdminFormError, AdminTextField } from "@/app/admin/form-controls";
 import { signInAdmin } from "@/app/admin/actions";
+import { INITIAL_ACTION_STATE } from "@/lib/action-state";
 import { ButtonIcon } from "@/lib/button-icon";
 
 export function LoginForm() {
-  const [state, formAction, isPending] = useActionState(signInAdmin, { error: null });
+  const [state, formAction, isPending] = useActionState(signInAdmin, INITIAL_ACTION_STATE);
 
   return (
     <form action={formAction} className="mt-8 space-y-5">

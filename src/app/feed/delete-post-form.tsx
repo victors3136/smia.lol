@@ -1,28 +1,26 @@
 "use client";
 
-import { useActionState, useId, useRef } from "react";
+import { useActionState, useId } from "react";
 import { deletePost } from "@/app/admin/actions";
+import { INITIAL_ACTION_STATE } from "@/lib/action-state";
 import { ButtonIcon } from "@/lib/button-icon";
+import { useDialog } from "@/lib/use-dialog";
 
 export function DeletePostForm({ postId }: { postId: string }) {
-  const [state, formAction, isPending] = useActionState(deletePost, { error: null });
+  const [state, formAction, isPending] = useActionState(deletePost, INITIAL_ACTION_STATE);
   const formId = useId();
   const dialogId = useId();
-  const dialogRef = useRef<HTMLDialogElement>(null);
-
-  function closeConfirmation() {
-    dialogRef.current?.close();
-  }
+  const { dialogRef, openDialog, closeDialog } = useDialog();
 
   return (
     <>
-      <form action={formAction} className="flex flex-wrap items-center gap-2" id={formId} onSubmit={closeConfirmation}>
+      <form action={formAction} className="flex flex-wrap items-center gap-2" id={formId} onSubmit={closeDialog}>
         <input name="postId" type="hidden" value={postId} />
         <button
           aria-label={isPending ? "Deleting post" : "Delete post"}
           className={`icon-button delete-post-button${isPending ? " delete-post-button--pending" : ""}`}
           disabled={isPending}
-          onClick={() => dialogRef.current?.showModal()}
+          onClick={openDialog}
           title="Delete post"
           type="button"
         >
@@ -52,7 +50,7 @@ export function DeletePostForm({ postId }: { postId: string }) {
           <button
             aria-label="Cancel deleting post"
             className="icon-button delete-confirmation__cancel"
-            onClick={closeConfirmation}
+            onClick={closeDialog}
             title="Cancel"
             type="button"
           >

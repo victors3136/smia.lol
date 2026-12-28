@@ -1,7 +1,7 @@
-export const SKY_MODES = ["day", "night", "sunrise", "sunset"] as const;
+const SKY_MODES = ["day", "night", "sunrise", "sunset"] as const;
 export type SkyMode = typeof SKY_MODES[number];
 
-export const SKY_MODE_STORAGE_KEY = "posts-sky-mode";
+const SKY_MODE_STORAGE_KEY = "posts-sky-mode";
 const SKY_MODE_CHANGE_EVENT = "sky-mode-change";
 const DEFAULT_SKY_MODE: SkyMode = "day";
 

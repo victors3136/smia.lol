@@ -10,7 +10,8 @@ import {
   useState,
 } from "react";
 import { useForestPlay } from "@/app/feed/forest-play-context";
-import { collectVisibleMotionTargets, rustleTargetsAlongPath, type MotionPoint } from "@/app/feed/forest-motion";
+import { collectVisibleMotionTargets, rustleTargetsAlongPath, type Point } from "@/app/feed/forest-motion";
+import { isActivationKey } from "@/lib/keyboard";
 
 const CAT_MIN_X_PERCENT = 7;
 const CAT_MAX_X_PERCENT = 93;
@@ -24,7 +25,7 @@ function randomBetween(min: number, max: number) {
   return min + Math.random() * (max - min);
 }
 
-function getCenter(element: HTMLElement): MotionPoint {
+function getCenter(element: HTMLElement): Point {
   const bounds = element.getBoundingClientRect();
   return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
 }
@@ -52,10 +53,6 @@ function randomizeCatPosition(cat: HTMLButtonElement) {
   cat.style.setProperty("--cat-y", `${y}%`);
 
   return { from: previousPosition, to: getCenter(cat) };
-}
-
-function isActivationKey(key: string) {
-  return key === "Enter" || key === " ";
 }
 
 export function ForestCat() {

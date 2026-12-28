@@ -1,8 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { type KeyboardEvent, type MouseEvent, useId, useRef } from "react";
+import { type KeyboardEvent, useId, useRef } from "react";
 import { ButtonIcon } from "@/lib/button-icon";
+import { useDialog } from "@/lib/use-dialog";
 
 type InfoRow = {
   label: string;
@@ -22,26 +23,20 @@ export function InfoContactSection({
   imageAlt,
   title = "Contact",
 }: InfoContactSectionProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const { dialogRef, openDialog, closeDialog, closeOnBackdrop } = useDialog();
   const photoRef = useRef<HTMLImageElement>(null);
   const titleId = useId();
   const dialogId = useId();
 
-  function openDialog() {
+  function openContact() {
     if (photoRef.current) photoRef.current.loading = "eager";
-    dialogRef.current?.showModal();
-  }
-
-  function closeOnBackdrop(event: MouseEvent<HTMLDialogElement>) {
-    if (event.target === event.currentTarget) {
-      dialogRef.current?.close();
-    }
+    openDialog();
   }
 
   function closeOnEscape(event: KeyboardEvent<HTMLDialogElement>) {
     if (event.key === "Escape") {
       event.preventDefault();
-      dialogRef.current?.close();
+      closeDialog();
     }
   }
 
@@ -52,7 +47,7 @@ export function InfoContactSection({
         aria-controls={dialogId}
         aria-haspopup="dialog"
         className="icon-button info-contact-trigger"
-        onClick={openDialog}
+        onClick={openContact}
         title={title}
         type="button"
       >
@@ -72,7 +67,7 @@ export function InfoContactSection({
             aria-label="Close contact information"
             autoFocus
             className="icon-button info-contact-dialog__close"
-            onClick={() => dialogRef.current?.close()}
+            onClick={closeDialog}
             title="Close"
             type="button"
           >
