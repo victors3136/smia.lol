@@ -85,7 +85,11 @@ function readAttachment(formData: FormData, userId: string): Attachment | { erro
 async function verifyUploadedFile(supabase: AdminSession["supabase"], { path, info }: Attachment) {
   try {
     const publicUrl = supabase.storage.from(POST_MEDIA_BUCKET).getPublicUrl(path).data.publicUrl;
-    const response = await fetch(publicUrl, { method: "HEAD", cache: "no-store" });
+    const response = await fetch(publicUrl, {
+      method: "HEAD",
+      cache: "no-store",
+      headers: { "Accept-Encoding": "identity" },
+    });
     if (!response.ok) return "Upload did not complete. Please try uploading the file again.";
 
     const size = Number(response.headers.get("content-length"));
